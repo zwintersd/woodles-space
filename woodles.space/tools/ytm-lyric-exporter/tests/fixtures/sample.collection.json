@@ -1,0 +1,194 @@
+{
+  "woodles": "woodles-persistence",
+  "schemaVersion": 1,
+  "savedAt": "2026-12-12T12:00:00Z",
+  "data": {
+    "collections": [
+      {
+        "id": "collection-ytm-road-trip",
+        "title": "Road Trip",
+        "fields": [
+          {
+            "id": "field-primary-title",
+            "name": "Title",
+            "type": "text",
+            "primary": true,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-artists",
+            "name": "Artists",
+            "type": "text",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-album",
+            "name": "Album",
+            "type": "text",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-number",
+            "name": "#",
+            "type": "number",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-duration",
+            "name": "Duration",
+            "type": "text",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-lyrics-source",
+            "name": "Lyrics source",
+            "type": "select",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z",
+            "config": {
+              "options": [
+                {
+                  "id": "opt-ytmusic",
+                  "label": "YouTube Music",
+                  "tint": "#e8dff0"
+                },
+                {
+                  "id": "opt-lrclib",
+                  "label": "LRCLIB",
+                  "tint": "#f5e5d9"
+                },
+                {
+                  "id": "opt-instrumental",
+                  "label": "Instrumental",
+                  "tint": "#e0ece5"
+                },
+                {
+                  "id": "opt-none",
+                  "label": "None",
+                  "tint": "#e5eafa"
+                }
+              ]
+            }
+          },
+          {
+            "id": "field-link",
+            "name": "Link",
+            "type": "url",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-lyrics",
+            "name": "Lyrics",
+            "type": "text",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-synced",
+            "name": "Synced lyrics",
+            "type": "text",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "field-notes",
+            "name": "Notes",
+            "type": "text",
+            "primary": false,
+            "createdAt": "2026-12-12T12:00:00Z"
+          }
+        ],
+        "records": [
+          {
+            "id": "record-1",
+            "values": {
+              "field-primary-title": "Song One",
+              "field-artists": "Artist A, Artist B",
+              "field-album": "Album",
+              "field-number": 1,
+              "field-duration": "3:42",
+              "field-lyrics-source": "opt-ytmusic",
+              "field-link": "https://music.youtube.com/watch?v=abc123",
+              "field-lyrics": "line one\n\nline two",
+              "field-synced": "[00:01.00] line one",
+              "field-notes": null
+            },
+            "createdAt": "2026-12-12T12:00:00Z",
+            "updatedAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "record-2",
+            "values": {
+              "field-primary-title": "Interlude",
+              "field-artists": "Artist A",
+              "field-album": null,
+              "field-number": 2,
+              "field-duration": "1:05",
+              "field-lyrics-source": "opt-instrumental",
+              "field-link": "https://music.youtube.com/watch?v=def456",
+              "field-lyrics": null,
+              "field-synced": null,
+              "field-notes": null
+            },
+            "createdAt": "2026-12-12T12:00:00Z",
+            "updatedAt": "2026-12-12T12:00:00Z"
+          },
+          {
+            "id": "record-3",
+            "values": {
+              "field-primary-title": "Lost Track",
+              "field-artists": null,
+              "field-album": null,
+              "field-number": 3,
+              "field-duration": null,
+              "field-lyrics-source": "opt-none",
+              "field-link": null,
+              "field-lyrics": null,
+              "field-synced": null,
+              "field-notes": null
+            },
+            "createdAt": "2026-12-12T12:00:00Z",
+            "updatedAt": "2026-12-12T12:00:00Z"
+          }
+        ],
+        "views": {
+          "table": {
+            "columnOrder": [
+              "field-primary-title",
+              "field-artists",
+              "field-album",
+              "field-number",
+              "field-duration",
+              "field-lyrics-source",
+              "field-link",
+              "field-lyrics",
+              "field-synced",
+              "field-notes"
+            ],
+            "columnWidths": {
+              "field-primary-title": 240,
+              "field-artists": 180,
+              "field-album": 180,
+              "field-number": 72,
+              "field-duration": 90,
+              "field-lyrics-source": 130,
+              "field-link": 200,
+              "field-lyrics": 360,
+              "field-synced": 240,
+              "field-notes": 280
+            },
+            "frozenColumns": 1,
+            "hiddenFields": []
+          }
+        },
+        "createdAt": "2026-12-12T12:00:00Z",
+        "updatedAt": "2026-12-12T12:00:00Z"
+      }
+    ]
+  }
+}

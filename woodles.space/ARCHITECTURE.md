@@ -134,6 +134,8 @@ woodles.space/
 │   ├── homesuiteRecent.js   HomeSuite's recent-things ledger, read by the homepage widget
 │   ├── docPage.js           renders a root .md file into /changelog, /lore, /architecture
 │   └── docPage.css          typography for the rendered markdown above
+├── tools/
+│   └── ytm-lyric-exporter/  local Python CLI — a YouTube Music playlist + lyrics → Markdown, JSON, an importable Collection
 ├── api/
 │   ├── sync.ts              Neon edge function — single-user sync
 │   └── schema.sql
@@ -184,6 +186,18 @@ not Marginalia runtime dependencies. `/hygge/motion/svg` is the adjacent,
 ephemeral SVG Motion Bench: it exposes source anatomy, part groups, palette,
 timeline, recipe JSON, and the exact offline render command without writing to
 the repository or silently promoting an experiment into a game.
+
+`tools/` holds things that run on your own machine and are never deployed, so
+they have no manifest entry. `tools/ytm-lyric-exporter/` reads a YouTube Music
+playlist with your browser session (`browser.json`, gitignored), looks up
+lyrics there and then on LRCLIB, and writes Markdown and JSON for annotating
+plus `<playlist>.collection.json` — a `woodles-persistence` envelope Data's
+**⇧ Import** reads as an ordinary Collection. That file is the whole link: a
+copy, not a connected source, because the data lives behind a session cookie
+on one machine and a browser tab can't pull it. One fixture
+(`tests/fixtures/sample.collection.json`) is asserted from both sides — the
+Python suite that it equals what the exporter writes, `ytmExport.test.ts` in
+Data that `importCollections` accepts it. Details in its README.
 
 ## the app manifest
 

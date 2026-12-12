@@ -18,6 +18,16 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-12
+
+- **youtube music lyrics, into a Collection** — a small local tool
+  (`tools/ytm-lyric-exporter/`) that takes one of your YouTube Music
+  playlists or Liked Songs, finds lyrics for each track (YouTube Music first,
+  LRCLIB when it has none, instrumentals marked as such), and writes an
+  annotation-ready Markdown file, a JSON file, and a file you can bring into
+  `/data` or HomeSuite with **⇧ Import** — a table with a row per song, its
+  lyrics, a link back to it, and an empty Notes column to write in.
+
 ## 2026-11-27
 
 - **cat mode in groove** — a "cat" toggle at the top right (or

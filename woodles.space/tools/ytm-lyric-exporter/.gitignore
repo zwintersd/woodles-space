@@ -1,0 +1,5 @@
+browser.json
+exports/
+.venv/
+__pycache__/
+*.pyc
