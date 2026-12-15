@@ -32,6 +32,13 @@
 	let selectedField = $state('');
 	let selectedRecord = $state('');
 	let selectedCell = $state<{ recordId: string; fieldId: string } | null>(null);
+	/** Rows gathered by a shift-click or shift-drag, in table order; the anchor is where the gesture began. */
+	let rangeRecords = $state<string[]>([]);
+	let rangeAnchor = $state('');
+	let rangeDragging = $state(false);
+	/** How long each row waits before its fill pours in, so a jump fills as a wave from the anchor. */
+	let rangeWave = $state<Record<string, number>>({});
+	let suppressClick = false;
 	let addFieldOpen = $state(false);
 	let pickerFor = $state<{ recordId: string; fieldId: string } | null>(null);
 	let pickerQuery = $state('');
@@ -76,6 +83,15 @@
 	function openDataContext(point: { x: number; y: number }, recordId = selectedRecord, fieldId = selectedField || selectedCell?.fieldId || ''): void {
 		if (!homeSuite || !collection) return;
 		const ownerId = collection.id;
+		if (multiRange && rangeSet.has(recordId)) {
+			const count = rangeRecords.length;
+			const run = (id: string) => { if (collection?.id === ownerId && multiRange) command(id); };
+			context.open(point, { label: `${count} records`, detail: 'Shift-click or drag to change the selection' }, [
+				{ id: 'view:hide-record', label: `Hide ${count} records`, detail: 'Show them again from the toolbar', group: 'view', run: () => run('view:hide-record') },
+				{ id: 'record:delete', label: `Delete ${count} records`, detail: 'Referenced items stay in their apps · undo to restore', group: 'danger', run: () => run('record:delete') }
+			]);
+			return;
+		}
 		const record = collection.records.find((entry) => entry.id === recordId);
 		const field = collection.fields.find((entry) => entry.id === fieldId);
 		if (record) selectCell(record.id, field?.id ?? '');
@@ -196,6 +212,8 @@
 	const findConfirming = $derived(findOpen && findConfirmKey === findSignature && !!findList.length);
 	const findTally = $derived(collection && findConfirming ? matchStats(collection, findList) : []);
 	const findHits = $derived(new Set(findList.map((match) => `${match.recordId}:${match.fieldId}`)));
+	const rangeSet = $derived(new Set(rangeRecords));
+	const multiRange = $derived(rangeRecords.length > 1);
 	const activeField = $derived(collection?.fields.find((entry) => entry.id === selectedField) ?? null);
 	const activeRecord = $derived(collection?.records.find((entry) => entry.id === selectedRecord) ?? null);
 	const candidates = $derived.by(() => {
@@ -351,6 +369,7 @@
 	// ── table interaction, named so the markup below stays readable ──
 
 	function selectField(fieldId: string): void {
+		rangeRecords = [];
 		selectedField = fieldId;
 		selectedRecord = '';
 		selectedCell = null;
@@ -358,6 +377,7 @@
 	}
 
 	function selectRecord(recordId: string): void {
+		rangeRecords = [];
 		selectedRecord = recordId;
 		selectedField = '';
 		selectedCell = null;
@@ -365,6 +385,7 @@
 	}
 
 	function selectCell(recordId: string, fieldId: string): void {
+		rangeRecords = [];
 		selectedRecord = recordId;
 		selectedField = '';
 		selectedCell = { recordId, fieldId };
@@ -480,9 +501,15 @@
 	function command(id: string): void {
 		if (id === 'record:new') addNewRecord();
 		else if (id === 'field:new') { addFieldOpen = true; }
+		else if (id === 'record:delete' && collection && multiRange) {
+			const count = rangeRecords.length;
+			updateLibrary(rangeRecords.reduce((next, recordId) => removeRecord(next, recordId), collection));
+			rangeRecords = []; selectedRecord = ''; selectedCell = null;
+			say(`Removed ${count} records. Undo restores them.`);
+		}
 		else if (id === 'record:delete' && collection && selectedRecord) { updateLibrary(removeRecord(collection, selectedRecord)); selectedRecord = ''; }
 		else if (id === 'relation:remove' && collection && selectedCell) { const field = collection.fields.find((entry) => entry.id === selectedCell?.fieldId); if (field?.type === 'relation') removeRelation(selectedCell.recordId, field); }
-		else if (id === 'record:duplicate' && collection && selectedRecord) {
+		else if (id === 'record:duplicate' && collection && selectedRecord && !multiRange) {
 			const at = collection.records.findIndex((entry) => entry.id === selectedRecord);
 			const next = duplicateRecord(collection, selectedRecord);
 			updateLibrary(next);
@@ -518,12 +545,13 @@
 		else if (id === 'view:freeze-columns' && fieldIndex !== -1) next = setFrozen(collection, 'columns', fieldIndex + 1);
 		else if (id === 'view:unfreeze-rows') next = setFrozen(collection, 'rows', 0);
 		else if (id === 'view:unfreeze-columns') next = setFrozen(collection, 'columns', 0);
+		else if (id === 'view:hide-record' && multiRange) next = rangeRecords.reduce((acc, recordId) => setHidden(acc, 'rows', recordId, true), collection);
 		else if (id === 'view:hide-record' && selectedRecord) next = setHidden(collection, 'rows', selectedRecord, true);
 		else if (id === 'view:hide-field' && fieldId) next = setHidden(collection, 'columns', fieldId, true);
 		else if (id === 'view:show-records') next = showAllHidden(collection, 'rows');
 		else if (id === 'view:show-fields') next = showAllHidden(collection, 'columns');
 		if (next === collection) return;
-		if (id === 'view:hide-record') { selectedRecord = ''; selectedCell = null; }
+		if (id === 'view:hide-record') { selectedRecord = ''; selectedCell = null; rangeRecords = []; }
 		if (id === 'view:hide-field') { selectedField = ''; selectedCell = null; }
 		updateLibrary(next);
 	}
@@ -663,7 +691,7 @@
 		const target = event.target instanceof Element ? event.target : null;
 		if (target?.closest('[role="dialog"], input, textarea, select, [contenteditable="true"]')) return;
 		if (window.getSelection()?.toString()) return;
-		const rows = selectedField ? visibleRecords.map(({ record }) => record) : selectedRecord && !selectedCell ? visibleRecords.map(({ record }) => record).filter((record) => record.id === selectedRecord) : [];
+		const rows = selectedField ? visibleRecords.map(({ record }) => record) : multiRange ? visibleRecords.map(({ record }) => record).filter((record) => rangeSet.has(record.id)) : selectedRecord && !selectedCell ? visibleRecords.map(({ record }) => record).filter((record) => record.id === selectedRecord) : [];
 		const fields = selectedField ? visibleFields.filter((entry) => entry.id === selectedField) : selectedRecord && !selectedCell ? visibleFields : [];
 		if (!rows.length || !fields.length) return;
 		const { text, html } = serializeGrid(rows, fields, (record, field) => {
@@ -674,7 +702,7 @@
 		event.clipboardData.setData('text/plain', text);
 		event.clipboardData.setData('text/html', html);
 		event.preventDefault();
-		const what = selectedField ? `“${fields[0].name}”` : 'the row';
+		const what = selectedField ? `“${fields[0].name}”` : rows.length > 1 ? `${rows.length} rows` : 'the row';
 		if (!cut) { say(`Copied ${what}.`); return; }
 		const result = clearCells(collection, rows.map((record) => record.id), fields.map((entry) => entry.id));
 		if (!result.cleared) { say(`Copied ${what}. Synced values cannot be cleared, so nothing was cut.`); return; }
@@ -708,12 +736,17 @@
 
 	function publishState(): void {
 		if (!collection || !homeSuite) return;
-		const selected = activeField
+		const rangeCount = multiRange ? rangeRecords.length : 0;
+		const selected = rangeCount
+			? { kind: 'records', label: `${rangeCount} records`, count: rangeCount }
+			: activeField
 			? { kind: 'field', label: activeField.name }
 			: activeRecord
 				? { kind: activeRecord.sourceRef ? 'referenced record' : 'record', label: primaryLabel(activeRecord) }
 				: null;
-		const rows = activeField
+		const rows = rangeCount
+			? [{ label: 'Selected', value: `${rangeCount} of ${visibleRecords.length} records` }, { label: 'Extend', value: 'Shift-click or shift-drag' }]
+			: activeField
 			? [{ label: 'Type', value: activeField.type }, { label: 'Primary', value: activeField.primary ? 'Yes' : 'No' }, { label: 'Field id', value: activeField.id }]
 			: activeRecord
 				? [
@@ -733,7 +766,9 @@
 				...(activeField.config?.options ?? []).map((option, index) => ({ id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label }))
 			]
 			: undefined;
-		const actions = activeField && !activeField.primary
+		const actions = rangeCount
+			? [{ commandId: 'view:hide-record', label: `Hide ${rangeCount} records` }, { commandId: 'record:delete', label: `Delete ${rangeCount} records` }]
+			: activeField && !activeField.primary
 			? [{ commandId: 'view:hide-field', label: 'Hide field' }, { commandId: 'field:delete', label: 'Delete field' }]
 			: activeRecord?.sourceRef
 				? [{ commandId: 'source:open', label: 'Open source' }, { commandId: 'record:delete', label: 'Remove from collection' }]
@@ -743,8 +778,8 @@
 			...(collection.sources?.length ? [{ id: 'source:sync', label: 'Refresh connected sources', context: 'artifact' as const, group: 'connect' as const }] : []),
 			{ id: 'collection:rename', label: 'Rename collection' }, { id: 'collection:export', label: 'Export collection', context: 'artifact', group: 'connect' },
 			{ id: 'find:open', label: 'Find and replace', shortcut: '⌘ H' },
-		{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord },
-			{ id: 'record:delete', label: activeRecord?.sourceRef ? 'Remove from collection' : 'Delete record', enabled: !!selectedRecord },
+		{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord && !rangeCount },
+			{ id: 'record:delete', label: rangeCount ? `Delete ${rangeCount} records` : activeRecord?.sourceRef ? 'Remove from collection' : 'Delete record', enabled: !!selectedRecord },
 			{ id: 'relation:remove', label: 'Remove reference', enabled: relationSelected() },
 			{ id: 'field:duplicate', label: 'Duplicate field', enabled: !!activeField },
 			{ id: 'field:delete', label: 'Delete field', enabled: !!activeField && !activeField.primary },
@@ -754,14 +789,14 @@
 			{ id: 'view:freeze-columns', label: 'Freeze up to this field', enabled: !!(activeField ?? selectedCell), group: 'view' },
 			{ id: 'view:unfreeze-rows', label: 'Unfreeze rows', enabled: !!collection.views.table.frozenRows, group: 'view' },
 			{ id: 'view:unfreeze-columns', label: 'Unfreeze fields', enabled: !!collection.views.table.frozenColumns, group: 'view' },
-			{ id: 'view:hide-record', label: 'Hide record', enabled: !!activeRecord, group: 'view' },
+			{ id: 'view:hide-record', label: rangeCount ? `Hide ${rangeCount} records` : 'Hide record', enabled: !!activeRecord, group: 'view' },
 			{ id: 'view:hide-field', label: 'Hide field', enabled: !!selectedFieldForView() && !selectedFieldForView()?.primary, group: 'view' },
 			{ id: 'view:show-records', label: `Show hidden records${hiddenRecordCount ? ` (${hiddenRecordCount})` : ''}`, enabled: hiddenRecordCount > 0, group: 'view' },
 			{ id: 'view:show-fields', label: `Show hidden fields${hiddenFieldCount ? ` (${hiddenFieldCount})` : ''}`, enabled: hiddenFieldCount > 0, group: 'view' }
 		];
 		const state: HomeSuiteSurfaceState = {
 			artifact: { id: collection.id, kind: 'collection', title: collection.title }, selection: selected,
-			inspector: { title: activeField?.name ?? (activeRecord ? primaryLabel(activeRecord) : collection.title), rows, controls, actions },
+			inspector: { title: rangeCount ? `${rangeCount} records` : activeField?.name ?? (activeRecord ? primaryLabel(activeRecord) : collection.title), rows, controls, actions },
 			modes: [], activeMode: 'table', commands, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0
 		};
 		postHomeSuiteState(state);
@@ -804,9 +839,84 @@
 			const record = rows[nextRow];
 			const field = visibleFields[nextCol];
 			if (!record || !field) return;
-			selectedRecord = record.id; selectedCell = { recordId: record.id, fieldId: field.id }; selectedField = '';
+			selectedRecord = record.id; selectedCell = { recordId: record.id, fieldId: field.id }; selectedField = ''; rangeRecords = [];
 			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${record.id}:${field.id}"] input, [data-cell="${record.id}:${field.id}"] button`)?.focus());
 		}
+	}
+
+	/** The row a shift gesture starts on, unless the press is extending a text selection in the cell being edited. */
+	function rangeRow(event: MouseEvent): HTMLElement | null {
+		if (!event.shiftKey || event.button !== 0 || !(event.target instanceof Element)) return null;
+		const row = event.target.closest<HTMLElement>('tr[data-record]');
+		const editing = document.activeElement;
+		if (!row || (editing instanceof HTMLElement && editing.matches('input, textarea, select') && editing.contains(event.target))) return null;
+		return row;
+	}
+
+	function setRange(toId: string): void {
+		const ids = visibleRecords.map(({ record }) => record.id);
+		const from = ids.indexOf(rangeAnchor), to = ids.indexOf(toId);
+		if (from === -1 || to === -1) return;
+		const next = ids.slice(Math.min(from, to), Math.max(from, to) + 1);
+		// Rows joining in this step pour in one after another, nearest the anchor first, so a long jump arrives as a wave.
+		const before = new Set(rangeRecords);
+		const added = next.filter((id) => !before.has(id)).sort((a, b) => Math.abs(ids.indexOf(a) - from) - Math.abs(ids.indexOf(b) - from));
+		const wave: Record<string, number> = {};
+		for (const id of next) wave[id] = rangeWave[id] ?? 0;
+		added.forEach((id, index) => { wave[id] = Math.min(index, 12) * 26; });
+		rangeWave = wave;
+		rangeRecords = next;
+		selectedRecord = toId; selectedCell = null; selectedField = '';
+	}
+
+	/** Shift-press on a row starts a range from the current row and keeps growing it while the pointer drags. */
+	function rangePointerdown(event: PointerEvent): void {
+		const row = rangeRow(event);
+		const startId = row?.dataset.record;
+		if (!row || !startId) return;
+		// Focus and text selection are held back by the matching mousedown, which is the event that starts them.
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		const ids = visibleRecords.map(({ record }) => record.id);
+		if (!rangeRecords.length || !ids.includes(rangeAnchor)) rangeAnchor = ids.includes(selectedRecord) ? selectedRecord : startId;
+		setRange(startId);
+		rangeDragging = true;
+		suppressClick = true;
+		const scroller = row.closest<HTMLElement>('.table-scroll');
+		let x = event.clientX, y = event.clientY, frame = 0;
+		const track = () => {
+			const box = scroller?.getBoundingClientRect();
+			const px = box ? Math.min(Math.max(x, box.left + 4), box.right - 4) : x;
+			const py = box ? Math.min(Math.max(y, box.top + 4), box.bottom - 4) : y;
+			const id = document.elementFromPoint(px, py)?.closest<HTMLElement>('tr[data-record]')?.dataset.record;
+			if (id && id !== selectedRecord) setRange(id);
+		};
+		// Near the top or bottom edge the table scrolls on its own, faster the closer the pointer gets.
+		const autoscroll = () => {
+			frame = 0;
+			if (!scroller) return;
+			const box = scroller.getBoundingClientRect();
+			const top = scroller.querySelector('thead')?.getBoundingClientRect().bottom ?? box.top;
+			const edge = 40;
+			const step = y > box.bottom - edge ? (y - (box.bottom - edge)) / 3 : y < top + edge ? -(top + edge - y) / 3 : 0;
+			if (!step) return;
+			scroller.scrollTop += Math.max(-24, Math.min(24, step));
+			track();
+			frame = requestAnimationFrame(autoscroll);
+		};
+		const onMove = (move: PointerEvent) => { x = move.clientX; y = move.clientY; track(); if (!frame) frame = requestAnimationFrame(autoscroll); };
+		const onUp = () => {
+			window.removeEventListener('pointermove', onMove);
+			window.removeEventListener('pointerup', onUp);
+			window.removeEventListener('pointercancel', onUp);
+			if (frame) cancelAnimationFrame(frame);
+			rangeDragging = false;
+			if (rangeRecords.length === 1) selectRecord(rangeRecords[0]); else publishState();
+			// The click that follows this release belongs to the gesture, not to the cell under it.
+			setTimeout(() => { suppressClick = false; });
+		};
+		window.addEventListener('pointermove', onMove);
+		window.addEventListener('pointerup', onUp);
+		window.addEventListener('pointercancel', onUp);
 	}
 
 	function beginResize(event: PointerEvent, field: CollectionField): void {
@@ -884,7 +994,7 @@
 		}
 		if (homeSuite && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); postHomeSuitePaletteRequest(); return; }
 		if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'h' && collection && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); openFind(); return; }
-		if (event.key === 'Escape') { pickerFor = null; addFieldOpen = false; closeFind(); }
+		if (event.key === 'Escape') { pickerFor = null; addFieldOpen = false; closeFind(); if (multiRange) { rangeRecords = []; publishState(); } }
 		// In a cell, undo is handled with the cell's own keys; this is for a header, row number, or the page.
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && collection && !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]'))) {
 			event.preventDefault(); event.shiftKey ? redo() : undo(); return;
@@ -902,7 +1012,17 @@
 </script>
 
 {#snippet recordRow(record: Collection['records'][number], rowIndex: number, number: number)}
-	<tr class:selected-row={selectedRecord === record.id} class:whole-row={selectedRecord === record.id && !selectedCell} class:frozen-edge={frozenRecords.at(-1)?.record.id === record.id} data-record={record.id}>
+	<tr
+		class:selected-row={selectedRecord === record.id}
+		class:whole-row={selectedRecord === record.id && !selectedCell && !multiRange}
+		class:range-row={multiRange && rangeSet.has(record.id)}
+		class:range-first={multiRange && rangeRecords[0] === record.id}
+		class:range-last={multiRange && rangeRecords.at(-1) === record.id}
+		class:range-head={multiRange && selectedRecord === record.id}
+		class:frozen-edge={frozenRecords.at(-1)?.record.id === record.id}
+		style={`--wave:${rangeWave[record.id] ?? 0}ms`}
+		data-record={record.id}
+	>
 		<td class="row-number">
 			<button aria-label={`Select ${primaryLabel(record)}`} onclick={() => selectRecord(record.id)}>{number}</button>
 		</td>
@@ -917,7 +1037,7 @@
 				class:selected-col={selectedField === field.id}
 				class:frozen-col={frozenOffsets.has(field.id)}
 				class:frozen-col-edge={lastFrozenField === field.id}
-				style={frozenOffsets.has(field.id) ? `left:${frozenOffsets.get(field.id)}px` : undefined}
+				style={`--col:${colIndex + 1}${frozenOffsets.has(field.id) ? `;left:${frozenOffsets.get(field.id)}px` : ''}`}
 				data-cell={`${record.id}:${field.id}`}
 				onclick={() => selectCell(record.id, field.id)}
 			>
@@ -999,7 +1119,7 @@
 				{/if}
 			</td>
 		{/each}
-		<td class="row-actions">
+		<td class="row-actions" style={`--col:${visibleFields.length + 1}`}>
 			<button aria-label={`Actions for ${primaryLabel(record)}`} title="Record actions" aria-haspopup={homeSuite ? 'menu' : undefined} onclick={(event) => recordContext(event, record.id)}>⋯</button>
 		</td>
 	</tr>
@@ -1026,7 +1146,15 @@
 			/>
 		{/if}
 		<ScrollFrame label={`${collection.title} scrollable table`}>
-			<table class="data-table" aria-label={`${collection.title} table`}>
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Shift-drag is a pointer shortcut; every row stays selectable from its own controls.) -->
+			<table
+				class="data-table"
+				class:range-dragging={rangeDragging}
+				aria-label={`${collection.title} table`}
+				onpointerdown={rangePointerdown}
+				onmousedown={(event) => { if (rangeRow(event)) event.preventDefault(); }}
+				onclickcapture={(event) => { if (suppressClick) { suppressClick = false; event.stopPropagation(); event.preventDefault(); } }}
+			>
 				<thead>
 					<tr>
 						<th class="row-head">#</th>

@@ -120,3 +120,32 @@ button { cursor: pointer; }
 .option-editor > button, .inspector-controls > button { border: 1px solid var(--hs-line); background: var(--hs-field); border-radius: 7px; padding: 7px; font-size: 11px; color: var(--hs-ink-soft); margin-top: 6px; }
 .inspector-controls .delete-field { color: var(--hs-danger-ink); margin-top: 18px; }
 @media (max-width: 700px) { .table-toolbar { padding: 0 10px; } .table-intro { gap: 6px; } .table-tools button { padding: 6px; font-size: 11px; } }
+
+/* shift-click / shift-drag ranges: color pours across each row, left to right, as it joins */
+.data-table tr[data-record] td { isolation: isolate; }
+.data-table tr[data-record] td::after {
+	content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+	background: linear-gradient(90deg, color-mix(in srgb, var(--hs-accent-light) 34%, transparent), color-mix(in srgb, var(--hs-focus) 24%, transparent)) no-repeat left / 0% 100%;
+	transition: background-size 160ms ease-in, opacity 160ms ease-in; opacity: 0;
+}
+.data-table tr.range-row td::after {
+	background-size: 100% 100%; opacity: 1;
+	transition: background-size 380ms cubic-bezier(.2, 1.4, .4, 1) calc(var(--wave, 0ms) + var(--col, 0) * 22ms), opacity 90ms linear calc(var(--wave, 0ms) + var(--col, 0) * 22ms);
+	animation: range-splash 520ms ease-out calc(var(--wave, 0ms) + var(--col, 0) * 22ms) both;
+}
+.data-table tr.range-row td.row-number { color: var(--hs-accent-text) !important; }
+.data-table tr.range-row .row-number button { font-weight: 700; animation: range-pop 420ms cubic-bezier(.3, 1.8, .5, 1) var(--wave, 0ms) both; }
+.data-table tr.range-first td { box-shadow: inset 0 2px 0 var(--hs-focus); }
+.data-table tr.range-last td { box-shadow: inset 0 -2px 0 var(--hs-focus); }
+.data-table tr.range-first.range-last td { box-shadow: inset 0 2px 0 var(--hs-focus), inset 0 -2px 0 var(--hs-focus); }
+.data-table tr.range-row td.row-number { box-shadow: inset 3px 0 0 var(--hs-focus); }
+.data-table tr.range-first td.row-number { box-shadow: inset 3px 0 0 var(--hs-focus), inset 0 2px 0 var(--hs-focus); }
+.data-table tr.range-last td.row-number { box-shadow: inset 3px 0 0 var(--hs-focus), inset 0 -2px 0 var(--hs-focus); }
+.data-table tr.range-head .row-number button { color: var(--hs-on-accent); background: var(--hs-focus); border-radius: 0 999px 999px 0; }
+.data-table.range-dragging, .data-table.range-dragging * { user-select: none; cursor: ns-resize; }
+@keyframes range-splash { 0% { filter: brightness(1.5) saturate(1.8); } 100% { filter: none; } }
+@keyframes range-pop { 0% { transform: scale(.55); } 55% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+	.data-table tr[data-record] td::after, .data-table tr.range-row td::after { transition: none; animation: none; }
+	.data-table tr.range-row .row-number button { animation: none; }
+}
