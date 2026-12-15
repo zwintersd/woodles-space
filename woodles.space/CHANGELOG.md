@@ -18,6 +18,16 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-15
+
+- **shift-drag to gather rows in a Collection** — hold shift and click, or
+  click and drag, across rows in `/data` to select a run of them. color
+  pours across each row as it joins, left to right, with the row number
+  popping in; a long shift-click arrives as a wave from where you started.
+  delete, hide, copy, and cut act on the whole run, and HomeSuite's
+  selection pill reads "6 selected". the table scrolls on its own near the
+  edges while dragging; esc lets go.
+
 ## 2026-12-12
 
 - **youtube music lyrics, into a Collection** — a small local tool
