@@ -8,6 +8,8 @@
 	import { boardLibrary } from '../../../whiteboard/src/lib/library';
 	import FieldDialog from '$lib/FieldDialog.svelte';
 	import FindBar from '$lib/FindBar.svelte';
+	import EmptyBar from '$lib/EmptyBar.svelte';
+	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
 	import TableToolbar from '$lib/TableToolbar.svelte';
 	import ScrollFrame from '$lib/ScrollFrame.svelte';
@@ -39,6 +41,7 @@
 	/** How long each row waits before its fill pours in, so a jump fills as a wave from the anchor. */
 	let rangeWave = $state<Record<string, number>>({});
 	let suppressClick = false;
+	let emptyOpen = $state(false);
 	let addFieldOpen = $state(false);
 	let pickerFor = $state<{ recordId: string; fieldId: string } | null>(null);
 	let pickerQuery = $state('');
@@ -94,13 +97,13 @@
 		}
 		const record = collection.records.find((entry) => entry.id === recordId);
 		const field = collection.fields.find((entry) => entry.id === fieldId);
-		if (record) selectCell(record.id, field?.id ?? '');
-		else if (field) selectField(field.id);
+		const reselect = () => { if (record && field) selectCell(record.id, field.id); else if (record) selectRecord(record.id); else if (field) selectField(field.id); };
+		reselect();
 		const run = (id: string) => {
 			if (collection?.id !== ownerId) return;
 			if (record && !collection.records.some((entry) => entry.id === record.id)) return;
 			if (field && !collection.fields.some((entry) => entry.id === field.id)) return;
-			if (record) selectCell(record.id, field?.id ?? ''); else if (field) selectField(field.id);
+			reselect();
 			command(id);
 		};
 		const actions: ContextAction[] = [];
@@ -127,7 +130,7 @@
 			actions.push({ id: 'field:duplicate', label: 'Duplicate field', detail: field.sourceKey ? 'Copies the values as a local field' : 'Copies every value · undoable', group: 'edit', run: () => run('field:duplicate') });
 			actions.push({ id: 'field:delete', label: 'Delete field', enabled: !field.primary, detail: field.primary ? 'The Primary field is required' : 'Removes this column and its values · undoable', group: 'danger', run: () => run('field:delete') });
 		} else {
-			for (const [id, label] of [['record:new', 'New record'], ['field:new', 'New field…'], ['reference:add', 'Add Woodles reference…'], ['collection:export', 'Export collection']]) actions.push({ id, label, group: 'edit', run: () => run(id) });
+			for (const [id, label] of [['record:new', 'New record'], ['field:new', 'New field…'], ['reference:add', 'Add Woodles reference…'], ['collection:export', 'Export collection'], ['empty:open', 'Find empty rows and fields…']]) actions.push({ id, label, group: 'edit', run: () => run(id) });
 			actions.push(...viewActions());
 		}
 		context.open(point, { label: record ? primaryLabel(record) : field?.name ?? collection.title, detail, ref }, actions);
@@ -156,8 +159,23 @@
 		}
 	}
 
+	/**
+	 * What a right-click inside the current selection should act on: the whole
+	 * selection, not the cell under the pointer. Null outside it.
+	 */
+	function selectionUnder(target: Element): { recordId: string; fieldId: string } | null {
+		const rowId = target.closest<HTMLElement>('tr[data-record]')?.dataset.record ?? '';
+		const fieldId = target.closest<HTMLElement>('th[data-field]')?.dataset.field ?? target.closest<HTMLElement>('[data-cell]')?.dataset.cell?.split(':')[1] ?? '';
+		if (multiRange && rangeSet.has(rowId)) return { recordId: rowId, fieldId: '' };
+		if (selectedField && fieldId === selectedField) return { recordId: '', fieldId: selectedField };
+		if (selectedRecord && !selectedCell && rowId === selectedRecord) return { recordId: selectedRecord, fieldId: '' };
+		return null;
+	}
+
 	function dataContextEvent(event: MouseEvent): void {
 		if (!homeSuite || !(event.target instanceof Element) || !event.target.closest('.data-table')) return;
+		const kept = selectionUnder(event.target);
+		if (kept) { event.preventDefault(); openDataContext({ x: event.clientX, y: event.clientY }, kept.recordId, kept.fieldId); return; }
 		if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
 		const row = event.target.closest<HTMLElement>('[data-record]');
 		const cell = event.target.closest<HTMLElement>('[data-cell]');
@@ -213,6 +231,11 @@
 	const findTally = $derived(collection && findConfirming ? matchStats(collection, findList) : []);
 	const findHits = $derived(new Set(findList.map((match) => `${match.recordId}:${match.fieldId}`)));
 	const rangeSet = $derived(new Set(rangeRecords));
+	/** What is empty among what is showing; the striping shows only while the Empty bar is open. */
+	const emptyRows = $derived(collection ? emptyRecordIds(collection, visibleRecords.map(({ record }) => record.id)) : []);
+	const emptyFields = $derived(collection ? emptyFieldIds(collection, visibleFields.map((entry) => entry.id)) : []);
+	const emptyRowSet = $derived(new Set(emptyOpen ? emptyRows : []));
+	const emptyFieldSet = $derived(new Set(emptyOpen ? emptyFields : []));
 	const multiRange = $derived(rangeRecords.length > 1);
 	const activeField = $derived(collection?.fields.find((entry) => entry.id === selectedField) ?? null);
 	const activeRecord = $derived(collection?.records.find((entry) => entry.id === selectedRecord) ?? null);
@@ -529,6 +552,20 @@
 		}
 		else if (id === 'source:open' && activeRecord?.sourceRef) openSource(activeRecord.sourceRef);
 		else if (id === 'find:open') openFind();
+		else if (id === 'empty:open') { emptyOpen = !emptyOpen; }
+		else if (id === 'empty:select-rows') selectEmptyRows();
+		else if (id === 'empty:delete-rows' && collection && emptyRows.length) {
+			const count = emptyRows.length;
+			updateLibrary(removeRecords(collection, emptyRows));
+			rangeRecords = []; selectedRecord = ''; selectedCell = null;
+			say(`Deleted ${count} empty ${count === 1 ? 'row. Undo restores it.' : 'rows. Undo restores them.'}`);
+		}
+		else if (id === 'empty:delete-fields' && collection && emptyFields.length) {
+			const count = emptyFields.length;
+			updateLibrary(removeFields(collection, emptyFields));
+			selectedField = ''; selectedCell = null;
+			say(`Deleted ${count} empty ${count === 1 ? 'field. Undo restores it.' : 'fields. Undo restores them.'}`);
+		}
 		else if (id === 'collection:export' && collection) exportCollection(collection);
 		else if (id === 'reference:add') { pickerFor = { recordId: '', fieldId: '' }; pickerQuery = ''; void refreshPickerSources(); }
 		else if (id === 'source:sync') void syncSources();
@@ -778,6 +815,10 @@
 			...(collection.sources?.length ? [{ id: 'source:sync', label: 'Refresh connected sources', context: 'artifact' as const, group: 'connect' as const }] : []),
 			{ id: 'collection:rename', label: 'Rename collection' }, { id: 'collection:export', label: 'Export collection', context: 'artifact', group: 'connect' },
 			{ id: 'find:open', label: 'Find and replace', shortcut: '⌘ H' },
+			{ id: 'empty:open', label: 'Find empty rows and fields' },
+			{ id: 'empty:select-rows', label: `Select empty rows${emptyRows.length ? ` (${emptyRows.length})` : ''}`, enabled: emptyRows.length > 0 },
+			{ id: 'empty:delete-rows', label: `Delete empty rows${emptyRows.length ? ` (${emptyRows.length})` : ''}`, enabled: emptyRows.length > 0 },
+			{ id: 'empty:delete-fields', label: `Delete empty fields${emptyFields.length ? ` (${emptyFields.length})` : ''}`, enabled: emptyFields.length > 0 },
 		{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord && !rangeCount },
 			{ id: 'record:delete', label: rangeCount ? `Delete ${rangeCount} records` : activeRecord?.sourceRef ? 'Remove from collection' : 'Delete record', enabled: !!selectedRecord },
 			{ id: 'relation:remove', label: 'Remove reference', enabled: relationSelected() },
@@ -842,6 +883,19 @@
 			selectedRecord = record.id; selectedCell = { recordId: record.id, fieldId: field.id }; selectedField = ''; rangeRecords = [];
 			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${record.id}:${field.id}"] input, [data-cell="${record.id}:${field.id}"] button`)?.focus());
 		}
+	}
+
+	/** Gathers the empty rows into the range selection, wherever they sit, pouring in from the first. */
+	function selectEmptyRows(): void {
+		if (!emptyRows.length) return;
+		selectedField = ''; selectedCell = null;
+		if (emptyRows.length === 1) { selectRecord(emptyRows[0]); return; }
+		rangeAnchor = emptyRows[0];
+		rangeWave = Object.fromEntries(emptyRows.map((id, index) => [id, Math.min(index, 12) * 26]));
+		rangeRecords = [...emptyRows];
+		selectedRecord = emptyRows.at(-1)!;
+		publishState();
+		requestAnimationFrame(() => document.querySelector(`[data-record="${emptyRows[0]}"]`)?.scrollIntoView({ block: 'nearest' }));
 	}
 
 	/** The row a shift gesture starts on, unless the press is extending a text selection in the cell being edited. */
@@ -994,7 +1048,7 @@
 		}
 		if (homeSuite && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); postHomeSuitePaletteRequest(); return; }
 		if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'h' && collection && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); openFind(); return; }
-		if (event.key === 'Escape') { pickerFor = null; addFieldOpen = false; closeFind(); if (multiRange) { rangeRecords = []; publishState(); } }
+		if (event.key === 'Escape') { pickerFor = null; addFieldOpen = false; closeFind(); emptyOpen = false; if (multiRange) { rangeRecords = []; publishState(); } }
 		// In a cell, undo is handled with the cell's own keys; this is for a header, row number, or the page.
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && collection && !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]'))) {
 			event.preventDefault(); event.shiftKey ? redo() : undo(); return;
@@ -1016,8 +1070,9 @@
 		class:selected-row={selectedRecord === record.id}
 		class:whole-row={selectedRecord === record.id && !selectedCell && !multiRange}
 		class:range-row={multiRange && rangeSet.has(record.id)}
-		class:range-first={multiRange && rangeRecords[0] === record.id}
-		class:range-last={multiRange && rangeRecords.at(-1) === record.id}
+		class:range-first={multiRange && rangeSet.has(record.id) && !rangeSet.has(visibleRecords[rowIndex - 1]?.record.id ?? '')}
+		class:range-last={multiRange && rangeSet.has(record.id) && !rangeSet.has(visibleRecords[rowIndex + 1]?.record.id ?? '')}
+		class:empty-row={emptyRowSet.has(record.id)}
 		class:range-head={multiRange && selectedRecord === record.id}
 		class:frozen-edge={frozenRecords.at(-1)?.record.id === record.id}
 		style={`--wave:${rangeWave[record.id] ?? 0}ms`}
@@ -1035,6 +1090,7 @@
 				class:find-hit={findHits.has(`${record.id}:${field.id}`)}
 				class:find-current={findCurrent?.recordId === record.id && findCurrent.fieldId === field.id}
 				class:selected-col={selectedField === field.id}
+				class:empty-col={emptyFieldSet.has(field.id)}
 				class:frozen-col={frozenOffsets.has(field.id)}
 				class:frozen-col-edge={lastFrozenField === field.id}
 				style={`--col:${colIndex + 1}${frozenOffsets.has(field.id) ? `;left:${frozenOffsets.get(field.id)}px` : ''}`}
@@ -1145,6 +1201,13 @@
 				onChange={findChanged} onStep={findStep} onReplace={findReplaceCurrent} onReplaceAll={() => findReplaceAll()} onConfirm={() => findReplaceAll(true)} onCancel={() => { findConfirmKey = ''; }} onClose={closeFind}
 			/>
 		{/if}
+		{#if emptyOpen}
+			<EmptyBar
+				rows={emptyRows.length} fields={emptyFields.length}
+				onSelectRows={() => command('empty:select-rows')} onDeleteRows={() => command('empty:delete-rows')} onDeleteFields={() => command('empty:delete-fields')}
+				onClose={() => { emptyOpen = false; }}
+			/>
+		{/if}
 		<ScrollFrame label={`${collection.title} scrollable table`}>
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Shift-drag is a pointer shortcut; every row stays selectable from its own controls.) -->
 			<table
@@ -1152,7 +1215,10 @@
 				class:range-dragging={rangeDragging}
 				aria-label={`${collection.title} table`}
 				onpointerdown={rangePointerdown}
-				onmousedown={(event) => { if (rangeRow(event)) event.preventDefault(); }}
+				onmousedown={(event) => {
+					// A right-press would focus the cell under it, which selects that cell; inside a selection, keep the selection instead.
+					if (rangeRow(event) || (event.button === 2 && event.target instanceof Element && selectionUnder(event.target))) event.preventDefault();
+				}}
 				onclickcapture={(event) => { if (suppressClick) { suppressClick = false; event.stopPropagation(); event.preventDefault(); } }}
 			>
 				<thead>
@@ -1161,7 +1227,7 @@
 						{#each visibleFields as field (field.id)}
 							{@const width = collection.views.table.columnWidths[field.id] ?? 160}
 							{@const left = frozenOffsets.get(field.id)}
-							<th data-field={field.id} class:primary={field.primary} class:selected-col={selectedField === field.id} class:frozen-col={left !== undefined} class:frozen-col-edge={lastFrozenField === field.id} style={`width:${width}px;min-width:${width}px${left !== undefined ? `;left:${left}px` : ''}`}>
+							<th data-field={field.id} class:primary={field.primary} class:selected-col={selectedField === field.id} class:empty-col={emptyFieldSet.has(field.id)} class:frozen-col={left !== undefined} class:frozen-col-edge={lastFrozenField === field.id} style={`width:${width}px;min-width:${width}px${left !== undefined ? `;left:${left}px` : ''}`}>
 								<button
 									class="field-head"
 									aria-pressed={selectedField === field.id}

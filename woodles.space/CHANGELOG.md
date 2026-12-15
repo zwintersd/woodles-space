@@ -27,6 +27,12 @@ so it's not easy to forget.
   delete, hide, copy, and cut act on the whole run, and HomeSuite's
   selection pill reads "6 selected". the table scrolls on its own near the
   edges while dragging; esc lets go.
+- **empty rows and fields, found and cleared** — a new **▢ Empty** button in
+  `/data` stripes every row and field with nothing in it, counts them, and
+  offers to select the rows or delete either set in one go (undoable).
+  referenced records, synced fields, and the Primary field never count as
+  empty, and a value tucked in a hidden field keeps its row. the same
+  actions are in the HomeSuite command palette.
 
 ## 2026-12-12
 
