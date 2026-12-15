@@ -187,7 +187,7 @@ export async function loadDocPage({ source, target }) {
 		target.innerHTML = renderMarkdown(markdown);
 		resolveRepoRelativeLinks(target);
 	} catch (error) {
-		target.innerHTML = `<p class="doc-error">couldn't load <code>${source}</code> (${escapeHtml(String(error.message ?? error))}). it's still in the repo — try refreshing.</p>`;
+		target.innerHTML = `<p class="doc-error">couldn't load <code>${source}</code> (${escapeHtml(String(error.message ?? error))}). try refreshing.</p>`;
 	} finally {
 		target.removeAttribute('aria-busy');
 	}

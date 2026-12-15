@@ -57,7 +57,7 @@
 					href: open && id ? open(id) : href,
 					tone: 'kept'
 				}
-			: { text: 'couldn’t keep that — this browser’s storage refused it. nothing was lost from the page.', tone: 'trouble' };
+			: { text: 'couldn’t keep that. this browser’s storage refused it. nothing was lost from the page.', tone: 'trouble' };
 	}
 
 	/** A capture from the page menu: kept straight away, the menu item already said where. */
@@ -153,7 +153,7 @@
 			id="keep-note"
 			bind:value={note}
 			rows="3"
-			placeholder={attached ? 'a line about why — or leave it blank' : 'a thought, before it goes'}
+			placeholder={attached ? 'a line about why' : 'a thought, before it goes'}
 		></textarea>
 
 		<div class="actions">
@@ -235,7 +235,7 @@
 					<p class="hint">{glance.life.next.at - glance.life.earned} more to {glance.life.next.name}.</p>
 				{/if}
 			{:else}
-				<p class="empty">none yet. they’re earned by being away — a point for every whole minute.</p>
+				<p class="empty">none yet. one point for every minute away.</p>
 			{/if}
 			<a class="step-away" href="/" target={newTab} rel="noopener">step away for a bit →</a>
 		</section>

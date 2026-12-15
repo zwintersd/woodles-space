@@ -2107,7 +2107,7 @@
 		if (!board.journey.stops.length) {
 			const suggested = suggestedStops(board);
 			if (!suggested.length) {
-				notice = 'A journey visits frames — draw a frame or two first.';
+				notice = 'Draw a frame first. A journey visits frames.';
 				return;
 			}
 			beginEdit();
@@ -2208,7 +2208,7 @@
 	function useSuggestedJourney() {
 		const suggested = suggestedStops(board);
 		if (!suggested.length) {
-			notice = 'A journey visits frames — draw a frame or two first.';
+			notice = 'Draw a frame first. A journey visits frames.';
 			return;
 		}
 		beginEdit();
@@ -3751,7 +3751,7 @@
 			{:else if drawer === 'details'}
 				<div class="drawer-body">
 					{#if !chosen.length}
-						<p class="drawer-empty">Choose something on the board. Anything you say about it stays optional — a card with nothing said about it is still just a card.</p>
+						<p class="drawer-empty">Choose something on the board.</p>
 					{:else}
 						<section>
 							<h3>{only ? itemLabel(only) : `${chosen.length} chosen`}</h3>
@@ -3781,7 +3781,7 @@
 								{/each}
 							</ul>
 							{#if trailHasBoard(trail, only.boardId)}
-								<p class="drawer-note">This leads back to a board you came through. Going in is allowed — it just goes round.</p>
+								<p class="drawer-note">This leads back to a board you came through. Going in is allowed.</p>
 							{/if}
 						</section>
 					{/if}
@@ -3804,7 +3804,7 @@
 									<div class="row-buttons">
 										<button class="chip strong" onclick={() => addColumnBeside(only)}>Add a column beside this</button>
 									</div>
-									<p class="drawer-note">Four of these side by side is a board. Nothing new is created — they are still stacks on the same canvas.</p>
+									<p class="drawer-note">Four of these side by side is a board. Nothing new is created.</p>
 								{:else if behaviorOf(only) === 'queue'}
 									<div class="row-buttons">
 										<button class="chip strong" disabled={!only.cardIds.length} onclick={() => takeTop(only.id)}>Take the top note</button>
@@ -4214,7 +4214,7 @@
 				{#if board.surface.paper === 'paper'}
 					<label class="view-toggle">Paper color <input type="color" aria-label="Paper color" value={board.surface.color ?? '#f7f3ec'} onchange={(event) => changeSurface({ color: event.currentTarget.value })} /></label>
 				{/if}
-				<p class="drawer-note">The pattern is part of the board — it moves and scales with it. All of this is saved with this whiteboard, not with this device.</p>
+				<p class="drawer-note">The pattern moves and scales with the board. All of this is saved with this whiteboard, not with this device.</p>
 			</section>
 
 			<section>

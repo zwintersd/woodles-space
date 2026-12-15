@@ -2316,7 +2316,7 @@
           <label class="fn-search-label" for="fn-search">find a room</label>
           <input id="fn-search" type="search" placeholder="a name or a thing to do…" autocomplete="off" />
           <div id="fn-sections"></div>
-          <p class="fn-empty" id="fn-empty" hidden>nothing here by that name — yet.</p>
+          <p class="fn-empty" id="fn-empty" hidden>nothing here by that name.</p>
         </div>
         <aside class="fn-margin" aria-label="Your notes and widgets">
           <div class="fn-today">
@@ -4369,7 +4369,7 @@
           });
           rows.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
           if (!rows.length) plan.appendChild(tdEmpty(commitments || shelf
-            ? 'nothing planned — an open day.'
+            ? 'nothing planned.'
             : "carillon hasn't planned anything on this device yet."));
           rows.forEach(r => plan.appendChild(tdRow(r.href, r.time || '—', r.title, { done: r.done })));
 
@@ -4420,7 +4420,7 @@
           if (!ledger.recent.length) {
             const empty = document.createElement('li');
             empty.className = 'hs-empty';
-            empty.textContent = 'nothing yet — homesuite is ready when you are.';
+            empty.textContent = 'nothing yet.';
             list.appendChild(empty);
           }
           ledger.recent.forEach(item => {

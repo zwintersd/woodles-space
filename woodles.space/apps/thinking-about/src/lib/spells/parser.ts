@@ -110,7 +110,7 @@ export function parseSpell(raw: string): ParseResult {
 			if (r.ok) {
 				recoveredValue = r.value;
 				recovered = true;
-				warnings.push('Some list fields arrived wrapped in quotes — unwrapped them. Check the data.');
+				warnings.push('Unwrapped list fields that arrived in quotes. Check the data.');
 			} else {
 				working = unwrapped;
 				parseError = r.error;
@@ -125,7 +125,7 @@ export function parseSpell(raw: string): ParseResult {
 				if (r.ok) {
 					recoveredValue = r.value;
 					recovered = true;
-					warnings.push('The response appeared truncated — repaired it. Check the data before keeping it.');
+					warnings.push('Repaired a truncated response. Check the data before keeping it.');
 				} else {
 					parseError = r.error;
 				}
@@ -136,8 +136,8 @@ export function parseSpell(raw: string): ParseResult {
 			parsed = recoveredValue;
 		} else {
 			const errors = lookedTruncated
-				? ['The response looks cut off — re-run the spell or paste the rest and try again.']
-				: ["This isn't valid JSON yet — fix the spot flagged below, then try again."];
+				? ['The response looks cut off. Re-run the spell, or paste the rest.']
+				: ["This isn't valid JSON yet. Fix the spot flagged below."];
 			if (parseError) errors.push(`Where it broke: ${parseError}`);
 			return { ok: false, errors };
 		}
@@ -158,7 +158,7 @@ export function parseSpell(raw: string): ParseResult {
 		};
 	}
 	if (obj.woodles !== 'thinking-about-spell-v1') {
-		warnings.push('Missing "woodles" envelope marker — accepting anyway.');
+		warnings.push('Missing "woodles" envelope marker. Accepted anyway.');
 	}
 
 	if (typeof obj.title !== 'string' || !obj.title.trim()) {

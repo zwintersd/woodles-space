@@ -476,7 +476,7 @@
 		const query = findQuery;
 		const result = replaceMatches(collection, query, findReplacement, findOptions, findScope);
 		findConfirmKey = '';
-		if (result.collection === collection) { say('Nothing to replace — the replacement is already what is there.'); return; }
+		if (result.collection === collection) { say('Nothing to replace.'); return; }
 		updateLibrary(result.collection);
 		findIndex = 0;
 		const by = (tally: FieldTally[]) => tally.map((entry) => `${entry.name} ${entry.occurrences}`).join(', ');

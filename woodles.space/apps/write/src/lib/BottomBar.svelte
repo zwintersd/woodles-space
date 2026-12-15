@@ -111,7 +111,7 @@
 	</div>
 	<div class="publish-cluster">
 		{#if isListKind}
-			<span class="publish-hint">liquid boards stay here — echoes is for finished prose</span>
+			<span class="publish-hint">liquid boards stay here</span>
 		{:else}
 			{#if foregroundVisible && fgIsEmpty}
 				<span class="publish-warn">this will be blank in the archive</span>

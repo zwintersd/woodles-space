@@ -425,7 +425,7 @@
 			<div class="result-overlay failed">
 				<strong class="result-verdict">unrecognized</strong>
 				<span class="result-name">{creature?.name}</span>
-				<span class="result-detail">it fully resolved — no insight earned</span>
+				<span class="result-detail">no insight earned</span>
 			</div>
 		{/if}
 	</div>

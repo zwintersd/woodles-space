@@ -69,7 +69,7 @@ export function validateGameDef(def: GameDef): ValidationIssue[] {
 	const seen = new Set<string>();
 	for (const id of allEntityIds(def)) {
 		if (!id || !/^[a-z0-9][a-z0-9-]*$/i.test(id)) {
-			error('invalid-id', `"${id}" is not a usable id — use letters, digits and dashes`, 'id', id);
+			error('invalid-id', `"${id}" is not a usable id. Use letters, digits and dashes.`, 'id', id);
 		}
 		if (seen.has(id)) error('duplicate-id', `"${id}" is used by more than one entity`, 'id', id);
 		seen.add(id);

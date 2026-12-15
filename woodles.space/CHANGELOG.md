@@ -20,6 +20,12 @@ so it's not easy to forget.
 
 ## 2026-12-15
 
+- **shorter notices across the site** — empty states, hints, and errors
+  lost the dash-and-afterthought tails ("nothing planned — an open day."
+  is now "nothing planned."). where the tail was the useful part, it became
+  its own short sentence ("Draw a frame first. A journey visits frames.").
+  about 75 lines across write, bestiary, whiteboard, marginalia, planner,
+  companion, landing, and the smaller apps; in-world writing kept its voice.
 - **shift-drag to gather rows in a Collection** — hold shift and click, or
   click and drag, across rows in `/data` to select a run of them. color
   pours across each row as it joins, left to right, with the row number

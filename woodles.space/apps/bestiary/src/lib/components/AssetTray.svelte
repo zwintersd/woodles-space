@@ -203,7 +203,7 @@
 				<input bind:this={fileInput} type="file" accept="image/*" onchange={onInputChange} hidden />
 			{/if}
 		{:else}
-			<p class="tray-hint">light, weather, colour & grain — stacked over the whole scene, and recolourable once placed.</p>
+			<p class="tray-hint">light, weather, colour & grain</p>
 			{#each overlayGroups as g (g.id)}
 				{@const items = overlayAssets(g.id)}
 				{#if items.length}

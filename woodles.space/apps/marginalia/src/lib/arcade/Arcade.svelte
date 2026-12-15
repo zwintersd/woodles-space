@@ -107,7 +107,7 @@
 			</div>
 			<div class="arcade-title-row">
 				<h2 class="arcade-title">The Arcade</h2>
-				<p class="arcade-sub">side games & small diversions — a corner of the study set aside for play</p>
+				<p class="arcade-sub">side games & small diversions</p>
 			</div>
 		</header>
 	{/if}

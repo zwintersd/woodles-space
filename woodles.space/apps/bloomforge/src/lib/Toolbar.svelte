@@ -63,7 +63,7 @@
 		</button>
 		<span class="divider" aria-hidden="true"></span>
 		<Tooltip
-			text="Six short steps to the core loop, four more waiting after — start whenever you want a refresher."
+			text="Six short steps to the core loop, four more after."
 			placement="bottom"
 		>
 			<button

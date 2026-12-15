@@ -75,7 +75,7 @@ export function dailyLimit(gameId: string, limit: number): DailyLimit {
 			// subsequent (already-blocked) attempt.
 			if (count === limit) {
 				const label = gameId.charAt(0).toUpperCase() + gameId.slice(1);
-				announceNotice(`${label}'s paid plays are spent for today — practice stays open`);
+				announceNotice(`${label}'s paid plays are spent for today. practice stays open.`);
 			}
 		}
 	};

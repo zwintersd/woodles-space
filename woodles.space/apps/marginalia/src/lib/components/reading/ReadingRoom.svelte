@@ -441,7 +441,7 @@
 >
 	<header class="head">
 		<h3 id="reading-room-title">reading for the stars</h3>
-		<p class="sub">a quiet room. read at your own pace — the timer follows your cursor. write back into the text or out into the margin.</p>
+		<p class="sub">a quiet room. the timer follows your cursor. write back into the text or out into the margin.</p>
 	</header>
 
 	<div class="board" class:read={mode === 'read'}>
@@ -489,7 +489,7 @@
 					</div>
 				{:else if echoesLibrary.status === 'error'}
 					<p class="echoes-picker-note">
-						couldn't reach Z's letters right now — paste your own text instead.
+						couldn't reach Z's letters. paste your own text instead.
 					</p>
 				{/if}
 			{:else}

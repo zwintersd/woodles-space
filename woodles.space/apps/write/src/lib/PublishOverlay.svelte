@@ -17,7 +17,7 @@
 		<p class="overlay-sub">in the archive, on every device</p>
 	{:else if status === 'error'}
 		<p class="overlay-word">kept.</p>
-		<p class="overlay-sub">{errorMessage ?? "couldn't reach the archive — it's safe here"}</p>
+		<p class="overlay-sub">{errorMessage ?? "couldn't reach the archive. your draft is still here."}</p>
 	{:else}
 		<p class="overlay-word">kept.</p>
 		<p class="overlay-sub">just here, for now</p>

@@ -252,7 +252,7 @@
     window.addEventListener('error', (e) => {
       if (e.target && e.target.tagName === 'SCRIPT') {
         showError('Could not load ' + (e.target.src || 'a script') +
-          ' — check the file is served and has a JavaScript MIME type.');
+          '. Check the file is served and has a JavaScript MIME type.');
       } else {
         showError('Script error: ' + (e.message || e.error));
       }

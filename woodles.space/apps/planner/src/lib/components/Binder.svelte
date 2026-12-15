@@ -250,8 +250,7 @@
 		<div class="refresh-section">
 				<p class="refresh-heading">refresh setup</p>
 				<p class="refresh-hint">
-					Revisit any part of setup without starting over — everything you've already
-					chosen stays put.
+					Revisit any part of setup without starting over.
 				</p>
 				<div class="refresh-grid" role="group" aria-label="sections to revisit">
 					{#each REFRESH_SECTIONS as section (section.step)}

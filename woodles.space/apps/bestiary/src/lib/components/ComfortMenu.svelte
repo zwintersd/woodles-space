@@ -20,7 +20,7 @@
 		<span class="cm-glyph">☾</span>
 		<div class="cm-heading">
 			<h2 class="cm-title">comfort &amp; quiet</h2>
-			<p class="cm-sub">tune the workshop to your senses — take what you need</p>
+			<p class="cm-sub">tune the workshop to your senses</p>
 		</div>
 	</header>
 

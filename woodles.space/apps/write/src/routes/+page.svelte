@@ -858,7 +858,7 @@
 			// Refused, or a browser that keeps reading the clipboard to its own shortcut.
 			const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 			const keys = mac ? (plain ? '⇧⌘V' : '⌘V') : plain ? 'Ctrl+Shift+V' : 'Ctrl+V';
-			flashNotice(`the browser kept the clipboard to itself — paste with ${keys}`);
+			flashNotice(`paste with ${keys}`);
 			return false;
 		}
 		if (!restoreTarget(target)) return false;
@@ -1080,22 +1080,22 @@
 		if (boot.notebookImports > 0) {
 			notices.push(
 				boot.notebookImports === 1
-					? 'notebook retired — its one capture is now a draft here'
-					: `notebook retired — its ${boot.notebookImports} captures are now drafts here`
+					? '1 notebook capture moved to drafts'
+					: `${boot.notebookImports} notebook captures moved to drafts`
 			);
 		}
 		if (boot.sporesImports > 0) {
 			notices.push(
 				boot.sporesImports === 1
-					? 'spores retired — its one entry is now a draft here'
-					: `spores retired — its ${boot.sporesImports} entries are now drafts here`
+					? '1 spores entry moved to drafts'
+					: `${boot.sporesImports} spores entries moved to drafts`
 			);
 		}
 		if (boot.handoffs > 0) {
 			notices.push(
 				boot.handoffs === 1
 					? 'opened something sent here from elsewhere'
-					: `opened the newest of ${boot.handoffs} things sent here — the rest are in drafts`
+					: `opened the newest of ${boot.handoffs} things sent here. the rest are in drafts.`
 			);
 		}
 		if (notices.length > 0) notice = notices.join(' · ');
@@ -1511,7 +1511,7 @@
 			writeIndex(draftsList);
 		}
 		newDraft();
-		notice = 'tucked away in drafts — here’s a new page';
+		notice = 'tucked away in drafts';
 		clearTimeout(noticeTimer);
 		noticeTimer = setTimeout(() => {
 			notice = '';
@@ -1530,8 +1530,8 @@
 		} else {
 			const result = sendDraftToBoard(body, activeKindSpec.untitled);
 			notice = result.ok
-				? 'sent to the whiteboard — it’s waiting in the Inbox'
-				: 'the board didn’t get that — try again';
+				? 'sent to the whiteboard Inbox'
+				: 'the board didn’t get that. try again.';
 		}
 		clearTimeout(noticeTimer);
 		noticeTimer = setTimeout(() => {
@@ -1653,7 +1653,7 @@
 				} catch (err) {
 					publishStatus = 'error';
 					publishErrorMessage =
-						err instanceof SyncError ? err.message : "couldn't reach the archive — it's safe here";
+						err instanceof SyncError ? err.message : "couldn't reach the archive. your draft is still here.";
 				}
 			}
 		} catch (e) {

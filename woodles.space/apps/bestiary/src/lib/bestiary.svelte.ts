@@ -300,7 +300,7 @@ export class Bestiary {
 		this.storageHealth = {
 			...this.storageHealth,
 			status: 'error',
-			message: 'could not save the local shelf — export a backup before closing'
+			message: 'could not save the local shelf. export a backup before closing.'
 		};
 	}
 

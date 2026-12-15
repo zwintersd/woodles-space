@@ -43,7 +43,7 @@
 			<button class="retry" onclick={() => gallery.load(true)}>⟳ try again</button>
 		</div>
 	{:else if gallery.status === 'empty'}
-		<p class="state-note">nothing published here yet — check back soon.</p>
+		<p class="state-note">nothing published yet.</p>
 	{:else}
 		<div class="grid">
 			{#each gallery.creatures as c (c.id)}

@@ -41,7 +41,7 @@
 		if (publishing) return;
 		if (
 			selectedCreatures.length === 0 &&
-			!confirm('Nothing is selected — this clears the public gallery. Continue?')
+			!confirm('Nothing is selected, so this clears the public gallery. Continue?')
 		) {
 			return;
 		}
@@ -75,7 +75,7 @@
 			bestiary.applyPublishResult(publishedIds);
 			justPublished = { count: creatures.length };
 		} catch (err) {
-			publishError = err instanceof SyncError ? err.message : 'could not publish — try again';
+			publishError = err instanceof SyncError ? err.message : 'could not publish. try again.';
 		} finally {
 			publishing = false;
 		}
@@ -115,7 +115,7 @@
 
 	<div class="pub-scroll">
 		{#if sorted.length === 0}
-			<p class="pub-empty">the shelf is bare — nothing to publish yet.</p>
+			<p class="pub-empty">nothing to publish yet.</p>
 		{:else}
 			<div class="pub-grid">
 				{#each sorted as c (c.id)}
