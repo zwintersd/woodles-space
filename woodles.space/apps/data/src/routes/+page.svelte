@@ -97,13 +97,13 @@
 		}
 		const record = collection.records.find((entry) => entry.id === recordId);
 		const field = collection.fields.find((entry) => entry.id === fieldId);
-		if (record) selectCell(record.id, field?.id ?? '');
-		else if (field) selectField(field.id);
+		const reselect = () => { if (record && field) selectCell(record.id, field.id); else if (record) selectRecord(record.id); else if (field) selectField(field.id); };
+		reselect();
 		const run = (id: string) => {
 			if (collection?.id !== ownerId) return;
 			if (record && !collection.records.some((entry) => entry.id === record.id)) return;
 			if (field && !collection.fields.some((entry) => entry.id === field.id)) return;
-			if (record) selectCell(record.id, field?.id ?? ''); else if (field) selectField(field.id);
+			reselect();
 			command(id);
 		};
 		const actions: ContextAction[] = [];
@@ -159,8 +159,23 @@
 		}
 	}
 
+	/**
+	 * What a right-click inside the current selection should act on: the whole
+	 * selection, not the cell under the pointer. Null outside it.
+	 */
+	function selectionUnder(target: Element): { recordId: string; fieldId: string } | null {
+		const rowId = target.closest<HTMLElement>('tr[data-record]')?.dataset.record ?? '';
+		const fieldId = target.closest<HTMLElement>('th[data-field]')?.dataset.field ?? target.closest<HTMLElement>('[data-cell]')?.dataset.cell?.split(':')[1] ?? '';
+		if (multiRange && rangeSet.has(rowId)) return { recordId: rowId, fieldId: '' };
+		if (selectedField && fieldId === selectedField) return { recordId: '', fieldId: selectedField };
+		if (selectedRecord && !selectedCell && rowId === selectedRecord) return { recordId: selectedRecord, fieldId: '' };
+		return null;
+	}
+
 	function dataContextEvent(event: MouseEvent): void {
 		if (!homeSuite || !(event.target instanceof Element) || !event.target.closest('.data-table')) return;
+		const kept = selectionUnder(event.target);
+		if (kept) { event.preventDefault(); openDataContext({ x: event.clientX, y: event.clientY }, kept.recordId, kept.fieldId); return; }
 		if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
 		const row = event.target.closest<HTMLElement>('[data-record]');
 		const cell = event.target.closest<HTMLElement>('[data-cell]');
@@ -1200,7 +1215,10 @@
 				class:range-dragging={rangeDragging}
 				aria-label={`${collection.title} table`}
 				onpointerdown={rangePointerdown}
-				onmousedown={(event) => { if (rangeRow(event)) event.preventDefault(); }}
+				onmousedown={(event) => {
+					// A right-press would focus the cell under it, which selects that cell; inside a selection, keep the selection instead.
+					if (rangeRow(event) || (event.button === 2 && event.target instanceof Element && selectionUnder(event.target))) event.preventDefault();
+				}}
 				onclickcapture={(event) => { if (suppressClick) { suppressClick = false; event.stopPropagation(); event.preventDefault(); } }}
 			>
 				<thead>
