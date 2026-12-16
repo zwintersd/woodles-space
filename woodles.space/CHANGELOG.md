@@ -23,7 +23,7 @@ so it's not easy to forget.
 - **sort and filter in collections** — `/data` tables have **sort** and
   **filter** buttons. sort by up to three fields (options sort in their
   set order, blanks last); filters stack with "and" and fit the field —
-  contains, is / is not, more than, before, is empty. a row you're editing
+  contains, is / is not, has, > and <, is before, is empty. a row you're editing
   holds its place until you leave it, frozen rows stay pinned, and the
   header shows ↑ ↓ ⚲ marks. right-click a field to sort or filter by it.
   both are saved with the view.
