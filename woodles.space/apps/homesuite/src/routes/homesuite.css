@@ -217,6 +217,14 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .inspector-controls { display: grid; gap: 12px; margin-top: 18px; }
 .inspector-controls label { display: grid; gap: 6px; color: var(--hs-muted); font: 10px var(--font-mono); text-transform: uppercase; letter-spacing: .07em; }
 .inspector-controls input, .inspector-controls select { width: 100%; height: 34px; border: 1px solid var(--hs-line); border-radius: 7px; padding: 0 8px; outline-color: var(--hs-focus); color: var(--hs-ink); background: var(--hs-field); font: 12px var(--font-sans); text-transform: none; letter-spacing: normal; }
+.inspector-controls .control-group { display: grid; gap: 6px; }
+.inspector-controls .control-head { display: flex; align-items: center; gap: 6px; min-height: 22px; color: var(--hs-muted); font: 10px var(--font-mono); text-transform: uppercase; letter-spacing: .07em; }
+.inspector-controls .control-swatch { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.inspector-controls .control-tools { margin-left: auto; display: flex; gap: 2px; }
+.inspector-controls .control-tools button { width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: var(--hs-muted); }
+.inspector-controls .control-tools button:hover { background: var(--hs-hover); color: var(--hs-ink); }
+.inspector-controls .control-tools svg { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.inspector-controls .control-tools circle { fill: currentColor; stroke: none; }
 .inspector-controls .control-row { display: flex; gap: 6px; align-items: center; }
 .inspector-controls .control-action { flex: none; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--hs-line); border-radius: 7px; background: var(--hs-field); color: var(--hs-muted); }
 .inspector-controls .control-action svg { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; fill: none; }

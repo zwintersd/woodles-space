@@ -274,8 +274,10 @@ export function addRecord(collection: Collection, sourceRef?: WoodlesRef): Colle
 	return { ...collection, records: [...collection.records, record], ...(excludedRefs ? { excludedRefs } : {}), updatedAt: now() };
 }
 
-export function addField(collection: Collection, name: string, type: FieldType): Collection {
-	const entry = field(makeId('field'), name.trim() || 'New field', type, false, type === 'select' || type === 'multi-select' ? ['Option 1', 'Option 2'] : undefined);
+/** A select field starts with the `options` given, which may be none: new ones are added from a cell or the field panel. */
+export function addField(collection: Collection, name: string, type: FieldType, options: string[] = []): Collection {
+	const labels = [...new Set(options.map((label) => label.trim()).filter(Boolean))];
+	const entry = field(makeId('field'), name.trim() || 'New field', type, false, type === 'select' || type === 'multi-select' ? labels : undefined);
 	return {
 		...collection, fields: [...collection.fields, entry],
 		records: collection.records.map((record) => ({ ...record, values: { ...record.values, [entry.id]: entry.type === 'checkbox' ? false : entry.type === 'multi-select' ? [] : null } })),
@@ -311,6 +313,27 @@ export function removeOption(collection: Collection, fieldId: string, optionId: 
 	});
 	const fields = collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: (entry.config?.options ?? []).filter((item) => item.id !== optionId) } } : entry);
 	return { collection: { ...collection, fields, records, updatedAt: now() }, cleared };
+}
+
+/** Moves an option one place up (-1) or down (1); its place is its 1–9 key. */
+export function moveOption(collection: Collection, fieldId: string, optionId: string, by: -1 | 1): Collection {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	const options = [...(target?.config?.options ?? [])];
+	const at = options.findIndex((entry) => entry.id === optionId);
+	if (!target || at === -1 || at + by < 0 || at + by >= options.length) return collection;
+	[options[at], options[at + by]] = [options[at + by], options[at]];
+	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options } } : entry), updatedAt: now() };
+}
+
+/** Gives an option the next swatch along, wrapping round. */
+export function cycleOptionTint(collection: Collection, fieldId: string, optionId: string): Collection {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	const options = target?.config?.options ?? [];
+	const at = options.findIndex((entry) => entry.id === optionId);
+	if (!target || at === -1) return collection;
+	const current = OPTION_SWATCHES.indexOf(optionSwatch(options[at].tint, at));
+	const tint = OPTION_SWATCHES[(current + 1) % OPTION_SWATCHES.length].fill;
+	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: options.map((item) => item.id === optionId ? { ...item, tint } : item) } } : entry), updatedAt: now() };
 }
 
 export function renameField(collection: Collection, fieldId: string, name: string): Collection {

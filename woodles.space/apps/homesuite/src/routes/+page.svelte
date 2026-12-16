@@ -974,14 +974,15 @@
 					{#if activeState?.inspector?.controls?.length}
 						<div class="inspector-controls">
 							{#each activeState.inspector.controls as control (control.id)}
-								<label>{control.label}
+								{@const grouped = !!(control.tools?.length || control.swatch)}
+								{#snippet field()}
 									{#if control.kind === 'select'}
-										<select use:controlValue={control.value} disabled={control.readonly} onchange={(event) => sendAction({ action: 'inspector', controlId: control.id, value: event.currentTarget.value })}>
+										<select use:controlValue={control.value} disabled={control.readonly} aria-labelledby={grouped ? `control-${control.id}` : undefined} onchange={(event) => sendAction({ action: 'inspector', controlId: control.id, value: event.currentTarget.value })}>
 											{#each control.options ?? [] as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
 										</select>
 									{:else}
 										<span class="control-row">
-											<input type={control.kind ?? 'text'} use:controlValue={control.value} placeholder={control.placeholder} readonly={control.readonly} oninput={(event) => sendAction({ action: 'inspector', controlId: control.id, value: event.currentTarget.value })} />
+											<input type={control.kind ?? 'text'} use:controlValue={control.value} placeholder={control.placeholder} readonly={control.readonly} aria-labelledby={grouped ? `control-${control.id}` : undefined} oninput={(event) => sendAction({ action: 'inspector', controlId: control.id, value: event.currentTarget.value })} />
 											{#if control.action}
 												{@const controlAction = control.action}
 												<button class="control-action" type="button" aria-label={controlAction.label} title={controlAction.label} onclick={(event) => { event.preventDefault(); sendAction({ action: 'command', commandId: controlAction.commandId }); }}>
@@ -990,7 +991,27 @@
 											{/if}
 										</span>
 									{/if}
-								</label>
+								{/snippet}
+								{#if grouped}
+									<!-- Its buttons sit in the label's row, so this is no <label>: a label would hand its clicks to the first button. -->
+									<div class="control-group">
+										<span class="control-head">
+											{#if control.swatch}<i class="control-swatch" style={`background:${control.swatch}`} aria-hidden="true"></i>{/if}
+											<span id={`control-${control.id}`}>{control.label}</span>
+											<span class="control-tools">
+												{#each control.tools ?? [] as tool (tool.commandId)}
+													<button type="button" aria-label={tool.label} title={tool.label} onclick={() => sendAction({ action: 'command', commandId: tool.commandId })}>
+														{#if tool.icon === 'swatch'}<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9c.8 0 1.2-.5 1.2-1.1 0-.7-.6-.9-.6-1.5 0-.5.4-.9 1-.9h1.1c1.2 0 1.8-.8 1.8-1.9C10.5 3.1 8.5 1.5 6 1.5z" /><circle cx="3.8" cy="5.4" r=".6" /><circle cx="5.6" cy="3.7" r=".6" /><circle cx="7.9" cy="4.1" r=".6" /></svg>
+														{:else}<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d={tool.icon === 'up' ? 'M3 7.5 6 4.5l3 3' : 'M3 4.5 6 7.5l3-3'} /></svg>{/if}
+													</button>
+												{/each}
+											</span>
+										</span>
+										{@render field()}
+									</div>
+								{:else}
+									<label>{control.label}{@render field()}</label>
+								{/if}
 							{/each}
 						</div>
 					{/if}

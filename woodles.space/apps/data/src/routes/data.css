@@ -97,6 +97,8 @@ button { cursor: pointer; }
 .field-dialog, .reference-dialog { width: min(390px, calc(100vw - 30px)); border: 1px solid var(--hs-line); border-radius: 14px; background: var(--hs-raised); box-shadow: 0 20px 70px var(--hs-shadow); padding: 22px; }
 .field-dialog h2, .reference-dialog h2 { font: 26px/1.2 var(--font-serif, Georgia, serif); font-weight: 400; color: var(--hs-ink); margin: 9px 0 20px; }
 .field-dialog label, .inspector-controls label { display: grid; gap: 7px; margin: 13px 0; font-size: 11px; color: var(--hs-muted); }
+.field-dialog textarea { width: 100%; resize: vertical; border: 1px solid var(--hs-line); border-radius: 7px; padding: 8px 10px; background: var(--hs-field); outline-color: var(--hs-focus); font: inherit; font-size: 13px; color: var(--hs-ink); }
+.field-dialog label small { color: var(--hs-faint); font-size: 10.5px; }
 .field-dialog input, .field-dialog select, .reference-dialog > input, .inspector-controls input { height: 36px; border: 1px solid var(--hs-line); border-radius: 7px; padding: 0 10px; background: var(--hs-field); outline-color: var(--hs-focus); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .dialog-actions button, .reference-dialog button { border: 1px solid var(--hs-line); border-radius: 7px; background: var(--hs-field); padding: 8px 11px; color: var(--hs-ink-soft); }

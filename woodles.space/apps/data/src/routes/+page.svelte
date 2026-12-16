@@ -18,10 +18,10 @@
 	import { candidatesFor, refreshReferenceSources, shelfSource, type ReferenceCandidate } from '../../../write/src/lib/references.svelte';
 	import { mergePulledRows, pullCollectionSources, readStackRows } from '$lib/sourceSync';
 	import { findMatches, isSearchableField, matchStats, replaceMatches, type FieldTally, type FindMatch } from '$lib/findReplace';
-	import { clearCells, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
+	import { changeFieldType, clearCells, CONVERTIBLE_TYPES, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, addOption, removeOption, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		isCollection, loadCollections, mirrorStack, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
 		type Collection, type CollectionField, type FieldType, type FieldValue
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
@@ -396,9 +396,9 @@
 		pickerFor = null;
 	}
 
-	function createField(name: string, type: FieldType): void {
+	function createField(name: string, type: FieldType, options: string[] = []): void {
 		if (!collection) return;
-		updateLibrary(addField(collection, name, type));
+		updateLibrary(addField(collection, name, type, options));
 		addFieldOpen = false;
 	}
 
@@ -557,6 +557,11 @@
 			selectField(next.fields.at(-1)?.id ?? activeField.id);
 		}
 		else if (id === 'field:delete') deleteSelectedField();
+		else if ((id.startsWith('field:option-up:') || id.startsWith('field:option-down:')) && collection && activeField) {
+			const up = id.startsWith('field:option-up:');
+			updateLibrary(moveOption(collection, activeField.id, id.slice(up ? 'field:option-up:'.length : 'field:option-down:'.length), up ? -1 : 1));
+		}
+		else if (id.startsWith('field:option-color:') && collection && activeField) updateLibrary(cycleOptionTint(collection, activeField.id, id.slice('field:option-color:'.length)));
 		else if (id.startsWith('field:remove-option:') && collection && activeField) {
 			const optionId = id.slice('field:remove-option:'.length);
 			const option = activeField.config?.options?.find((entry) => entry.id === optionId);
@@ -782,6 +787,16 @@
 
 	function inspectorChange(controlId: string, value: string): void {
 		if (!collection || !activeField) return;
+		if (controlId === 'field:type') {
+			const from = activeField;
+			const changed = changeFieldType(collection, from.id, value as FieldType);
+			if (changed.collection !== collection) {
+				updateLibrary(changed.collection);
+				say(`${from.name} is now ${typeName(value as FieldType)}.${changed.lost ? ` ${changed.lost} ${changed.lost === 1 ? 'value' : 'values'} couldn’t carry over and ${changed.lost === 1 ? 'was' : 'were'} cleared.` : ''} Undo changes it back.`);
+			}
+			publishState();
+			return;
+		}
 		recordBurst(`inspector:${activeField.id}:${controlId}`);
 		if (controlId === 'field:name') updateLibrary(renameField(collection, activeField.id, value), false);
 		else if (controlId.startsWith('option:')) {
@@ -790,6 +805,15 @@
 			updateLibrary({ ...collection, fields }, false);
 		}
 		publishState();
+	}
+
+	function typeName(type: FieldType): string { return type === 'multi-select' ? 'Multi-select' : type === 'url' ? 'URL' : type[0].toUpperCase() + type.slice(1); }
+
+	/** A field's type changes from the panel, except where its values can't follow: the Primary, a synced column, a Relation. */
+	function typeControl(field: CollectionField) {
+		if (field.primary) return { id: 'field:type', label: 'Type', value: 'Primary · Text', readonly: true };
+		if (field.sourceKey || !CONVERTIBLE_TYPES.includes(field.type)) return { id: 'field:type', label: 'Type', value: typeName(field.type), readonly: true };
+		return { id: 'field:type', label: 'Type', value: field.type, kind: 'select' as const, options: CONVERTIBLE_TYPES.map((type) => ({ value: type, label: typeName(type) })) };
 	}
 
 	function hasOptions(field: CollectionField): boolean { return field.type === 'select' || field.type === 'multi-select'; }
@@ -812,7 +836,7 @@
 		const rows = rangeCount
 			? [{ label: 'Selected', value: `${rangeCount} of ${visibleRecords.length} records` }, { label: 'Extend', value: 'Shift-click or shift-drag' }]
 			: activeField
-			? [{ label: 'Type', value: activeField.type }, { label: 'Primary', value: activeField.primary ? 'Yes' : 'No' }, { label: 'Field id', value: activeField.id }]
+			? [{ label: 'Type', value: typeName(activeField.type) }, { label: 'Primary', value: activeField.primary ? 'Yes' : 'No' }, { label: 'Field id', value: activeField.id }]
 			: activeRecord
 				? [
 					{ label: 'Identity', value: activeRecord.sourceRef ? `${activeRecord.sourceRef.app} · ${activeRecord.sourceRef.kind}` : 'Native record' },
@@ -827,8 +851,17 @@
 		const controls = activeField
 			? [
 				{ id: 'field:name', label: 'Field name', value: activeField.name },
-				{ id: 'field:type', label: 'Type', value: activeField.primary ? 'Primary · Text' : activeField.type, readonly: true },
-				...(activeField.config?.options ?? []).map((option, index) => ({ id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label, action: { commandId: `field:remove-option:${option.id}`, label: `Remove option “${option.label}”` } }))
+				typeControl(activeField),
+				...(activeField.config?.options ?? []).map((option, index, all) => ({
+					id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label,
+					swatch: optionSwatch(option.tint, index).solid,
+					tools: [
+						{ commandId: `field:option-color:${option.id}`, label: `Change “${option.label}” color`, icon: 'swatch' as const },
+						...(index > 0 ? [{ commandId: `field:option-up:${option.id}`, label: `Move “${option.label}” up`, icon: 'up' as const }] : []),
+						...(index < all.length - 1 ? [{ commandId: `field:option-down:${option.id}`, label: `Move “${option.label}” down`, icon: 'down' as const }] : [])
+					],
+					action: { commandId: `field:remove-option:${option.id}`, label: `Remove option “${option.label}”` }
+				}))
 			]
 			: undefined;
 		const actions = rangeCount

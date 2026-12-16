@@ -20,6 +20,14 @@ so it's not easy to forget.
 
 ## 2026-12-16
 
+- **fields you can rearrange after the fact** — in the field panel, a
+  field's type is now a menu: switching carries each value across the way
+  pasting would ("3" becomes 3, "a, b" two options), says how many couldn't
+  make it, and one undo puts it back (the Primary, synced columns, and
+  Relations stay as they are). each select option shows its color, with
+  buttons to change the color and move it up or down — its place is its
+  1–9 key. new select fields start with the options you type in the add
+  field dialog instead of "Option 1" and "Option 2".
 - **select fields catch up, and keys behave in every cell** — single-select
   cells in `/data` get the same colored chip, quick-pick palette (picking
   closes it), number keys, and toggle rail as multi-select. left and right

@@ -46,7 +46,7 @@ describe('multi-select editing', () => {
 describe('adding options', () => {
 	it('adds a named option, or the next free "Option N", to a select field only', async () => {
 		const { addField, addOption, createCollection } = await import('./collections');
-		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select');
+		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select', ['Option 1', 'Option 2']);
 		const field = collection.fields.at(-1)!;
 		const named = addOption(collection, field.id, '  Could teach ');
 		expect(named.option?.label).toBe('Could teach');
@@ -61,7 +61,7 @@ describe('adding options', () => {
 describe('removing options', () => {
 	it('drops the option and clears it from every record that chose it', async () => {
 		const { addField, addRecord, createCollection, removeOption, setCellValue } = await import('./collections');
-		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select');
+		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select', ['Heard', 'Taught']);
 		const field = collection.fields.at(-1)!;
 		const [first, second] = field.config!.options!;
 		collection = addRecord(addRecord(collection));
@@ -72,5 +72,79 @@ describe('removing options', () => {
 		expect(removed.collection.fields.at(-1)!.config?.options?.map((entry) => entry.id)).toEqual([second.id]);
 		expect(removed.collection.records.map((record) => record.values[field.id])).toEqual([[second.id], [second.id]]);
 		expect(removeOption(collection, field.id, 'missing').collection).toBe(collection);
+	});
+});
+
+describe('arranging options', () => {
+	it('starts a select field with the options given, trimmed and without repeats', async () => {
+		const { addField, createCollection } = await import('./collections');
+		const labels = (type: 'select' | 'text', options?: string[]) => addField(createCollection('C'), 'F', type, options).fields.at(-1)!.config?.options?.map((entry) => entry.label);
+		expect(labels('select')).toEqual([]);
+		expect(labels('select', [' Reading', 'Done ', '', 'Reading'])).toEqual(['Reading', 'Done']);
+		expect(labels('text', ['x'])).toBeUndefined();
+	});
+	it('moves an option within the list, and cycles its color', async () => {
+		const { addField, createCollection, cycleOptionTint, moveOption } = await import('./collections');
+		const collection = addField(createCollection('C'), 'F', 'select', ['A', 'B', 'C']);
+		const field = collection.fields.at(-1)!;
+		const [a, b, c] = field.config!.options!;
+		const order = (next: typeof collection) => next.fields.at(-1)!.config!.options!.map((entry) => entry.label).join('');
+		expect(order(moveOption(collection, field.id, c.id, -1))).toBe('ACB');
+		expect(order(moveOption(collection, field.id, a.id, 1))).toBe('BAC');
+		expect(moveOption(collection, field.id, a.id, -1)).toBe(collection);
+		const tinted = cycleOptionTint(collection, field.id, b.id).fields.at(-1)!.config!.options![1];
+		expect(tinted.tint).toBe(OPTION_SWATCHES[2].fill);
+		const wrapped = cycleOptionTint({ ...collection, fields: collection.fields.map((entry) => entry.id === field.id ? { ...entry, config: { options: [{ ...b, tint: OPTION_SWATCHES[5].fill }] } } : entry) }, field.id, b.id);
+		expect(wrapped.fields.at(-1)!.config!.options![0].tint).toBe(OPTION_SWATCHES[0].fill);
+	});
+});
+
+describe('changing a field type', () => {
+	async function setup() {
+		const { addField, addRecord, createCollection, setCellValue } = await import('./collections');
+		let collection = addField(createCollection('C'), 'F', 'text');
+		const field = collection.fields.at(-1)!;
+		for (const value of ['3', 'Mar 4, 2026', 'Reading, Done', '']) {
+			collection = addRecord(collection);
+			collection = setCellValue(collection, collection.records.at(-1)!.id, field.id, value);
+		}
+		return { collection, field };
+	}
+	const values = (collection: { records: { values: Record<string, unknown> }[] }, id: string) => collection.records.map((record) => record.values[id]);
+
+	it('carries text into numbers and dates, clearing what cannot follow', async () => {
+		const { changeFieldType } = await import('./paste');
+		const { collection, field } = await setup();
+		const asNumber = changeFieldType(collection, field.id, 'number');
+		expect(values(asNumber.collection, field.id)).toEqual([3, null, null, null]);
+		expect(asNumber.lost).toBe(2);
+		const asDate = changeFieldType(collection, field.id, 'date');
+		expect(values(asDate.collection, field.id)).toEqual([null, '2026-03-04', null, null]);
+	});
+	it('turns text into options, and options back into their labels', async () => {
+		const { changeFieldType } = await import('./paste');
+		const { collection, field } = await setup();
+		const multi = changeFieldType(collection, field.id, 'multi-select');
+		const options = multi.collection.fields.at(-1)!.config!.options!;
+		// Commas split options, as when pasting, so a date with a comma becomes two.
+		expect(options.map((entry) => entry.label)).toEqual(['3', 'Mar 4', '2026', 'Reading', 'Done']);
+		expect(multi.lost).toBe(0);
+		const single = changeFieldType(multi.collection, field.id, 'select');
+		expect(single.collection.fields.at(-1)!.config!.options).toEqual(options);
+		// A select keeps each record's first choice; the second of a pair is what's lost.
+		expect(values(single.collection, field.id)).toEqual([options[0].id, options[1].id, options[3].id, null]);
+		expect(single.lost).toBe(2);
+		expect(values(changeFieldType(single.collection, field.id, 'multi-select').collection, field.id)).toEqual([[options[0].id], [options[1].id], [options[3].id], []]);
+		const back = changeFieldType(multi.collection, field.id, 'text');
+		expect(values(back.collection, field.id)).toEqual(['3', 'Mar 4, 2026', 'Reading, Done', '']);
+		expect(back.collection.fields.at(-1)!.config).toBeUndefined();
+	});
+	it('leaves the Primary and Relations alone', async () => {
+		const { changeFieldType } = await import('./paste');
+		const { addField } = await import('./collections');
+		const { collection } = await setup();
+		expect(changeFieldType(collection, collection.fields[0].id, 'number').collection).toBe(collection);
+		const related = addField(collection, 'R', 'relation');
+		expect(changeFieldType(related, related.fields.at(-1)!.id, 'text').collection).toBe(related);
 	});
 });
