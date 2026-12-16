@@ -57,3 +57,20 @@ describe('adding options', () => {
 		expect(addOption(collection, collection.fields[0].id).option).toBeNull();
 	});
 });
+
+describe('removing options', () => {
+	it('drops the option and clears it from every record that chose it', async () => {
+		const { addField, addRecord, createCollection, removeOption, setCellValue } = await import('./collections');
+		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select');
+		const field = collection.fields.at(-1)!;
+		const [first, second] = field.config!.options!;
+		collection = addRecord(addRecord(collection));
+		collection = setCellValue(collection, collection.records[0].id, field.id, [first.id, second.id]);
+		collection = setCellValue(collection, collection.records[1].id, field.id, [second.id]);
+		const removed = removeOption(collection, field.id, first.id);
+		expect(removed.cleared).toBe(1);
+		expect(removed.collection.fields.at(-1)!.config?.options?.map((entry) => entry.id)).toEqual([second.id]);
+		expect(removed.collection.records.map((record) => record.values[field.id])).toEqual([[second.id], [second.id]]);
+		expect(removeOption(collection, field.id, 'missing').collection).toBe(collection);
+	});
+});

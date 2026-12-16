@@ -297,6 +297,22 @@ export function addOption(collection: Collection, fieldId: string, label = ''): 
 	return { collection: { ...collection, fields, updatedAt: now() }, option };
 }
 
+/** Takes an option off a select field and out of every record that chose it. */
+export function removeOption(collection: Collection, fieldId: string, optionId: string): { collection: Collection; cleared: number } {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	if (!target || !target.config?.options?.some((entry) => entry.id === optionId)) return { collection, cleared: 0 };
+	let cleared = 0;
+	const records = collection.records.map((record) => {
+		const value = record.values[fieldId];
+		const next = Array.isArray(value) && value.includes(optionId) ? value.filter((entry) => entry !== optionId) : value === optionId ? null : undefined;
+		if (next === undefined) return record;
+		cleared += 1;
+		return { ...record, values: { ...record.values, [fieldId]: next }, updatedAt: now() };
+	});
+	const fields = collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: (entry.config?.options ?? []).filter((item) => item.id !== optionId) } } : entry);
+	return { collection: { ...collection, fields, records, updatedAt: now() }, cleared };
+}
+
 export function renameField(collection: Collection, fieldId: string, name: string): Collection {
 	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, name: name.trim() || entry.name } : entry), updatedAt: now() };
 }

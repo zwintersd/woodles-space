@@ -21,7 +21,7 @@
 	import { clearCells, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, addOption, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		isCollection, loadCollections, mirrorStack, addOption, removeOption, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
 		type Collection, type CollectionField, type FieldType, type FieldValue
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
@@ -556,6 +556,15 @@
 			selectField(next.fields.at(-1)?.id ?? activeField.id);
 		}
 		else if (id === 'field:delete') deleteSelectedField();
+		else if (id.startsWith('field:remove-option:') && collection && activeField) {
+			const optionId = id.slice('field:remove-option:'.length);
+			const option = activeField.config?.options?.find((entry) => entry.id === optionId);
+			const removed = removeOption(collection, activeField.id, optionId);
+			if (option && removed.collection !== collection) {
+				updateLibrary(removed.collection);
+				say(`Removed “${option.label}”${removed.cleared ? ` and cleared it from ${removed.cleared} ${removed.cleared === 1 ? 'record' : 'records'}` : ''}. Undo brings it back.`);
+			}
+		}
 		else if (id === 'field:add-option' && collection && activeField) {
 			const added = addOption(collection, activeField.id);
 			if (added.option) { updateLibrary(added.collection); say(`Added “${added.option.label}” to ${activeField.name}. Rename it in the panel.`); }
@@ -818,7 +827,7 @@
 			? [
 				{ id: 'field:name', label: 'Field name', value: activeField.name },
 				{ id: 'field:type', label: 'Type', value: activeField.primary ? 'Primary · Text' : activeField.type, readonly: true },
-				...(activeField.config?.options ?? []).map((option, index) => ({ id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label }))
+				...(activeField.config?.options ?? []).map((option, index) => ({ id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label, action: { commandId: `field:remove-option:${option.id}`, label: `Remove option “${option.label}”` } }))
 			]
 			: undefined;
 		const actions = rangeCount

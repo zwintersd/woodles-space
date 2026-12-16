@@ -980,7 +980,15 @@
 											{#each control.options ?? [] as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
 										</select>
 									{:else}
-										<input type={control.kind ?? 'text'} use:controlValue={control.value} placeholder={control.placeholder} readonly={control.readonly} oninput={(event) => sendAction({ action: 'inspector', controlId: control.id, value: event.currentTarget.value })} />
+										<span class="control-row">
+											<input type={control.kind ?? 'text'} use:controlValue={control.value} placeholder={control.placeholder} readonly={control.readonly} oninput={(event) => sendAction({ action: 'inspector', controlId: control.id, value: event.currentTarget.value })} />
+											{#if control.action}
+												{@const controlAction = control.action}
+												<button class="control-action" type="button" aria-label={controlAction.label} title={controlAction.label} onclick={(event) => { event.preventDefault(); sendAction({ action: 'command', commandId: controlAction.commandId }); }}>
+													<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+												</button>
+											{/if}
+										</span>
 									{/if}
 								</label>
 							{/each}
