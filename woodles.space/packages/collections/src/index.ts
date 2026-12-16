@@ -35,6 +35,12 @@ export type CollectionRecord = {
 	createdAt: string;
 	updatedAt: string;
 };
+export type SortRule = { fieldId: string; direction: 'asc' | 'desc' };
+export type FilterOp =
+	| 'contains' | 'not-contains' | 'is' | 'is-not' | 'empty' | 'not-empty'
+	| 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'before' | 'after' | 'checked' | 'unchecked' | 'has' | 'has-not';
+/** One condition; a view shows records meeting all of them. `value` is text, a number as typed, a date, or an option id. */
+export type FilterRule = { id: string; fieldId: string; op: FilterOp; value?: string };
 export type TableViewState = {
 	columnOrder: string[];
 	columnWidths: Record<string, number>;
@@ -45,6 +51,9 @@ export type TableViewState = {
 	/** Ids may outlive their field or record; readers skip the missing ones. */
 	hiddenFields?: string[];
 	hiddenRecords?: string[];
+	/** Applied in order; ties fall back to the Collection's own order. Rules for a deleted field are skipped. */
+	sort?: SortRule[];
+	filters?: FilterRule[];
 };
 export type Collection = {
 	id: string;
@@ -121,6 +130,8 @@ export function isCollection(value: unknown): value is Collection {
 	if (!isRecord(value.views) || !isRecord(value.views.table)) return false;
 	const table = value.views.table;
 	if (!isCount(table.frozenColumns) || !isCount(table.frozenRows) || !isIdList(table.hiddenFields) || !isIdList(table.hiddenRecords)) return false;
+	if (table.sort !== undefined && !(Array.isArray(table.sort) && table.sort.every((rule) => isRecord(rule) && typeof rule.fieldId === 'string' && (rule.direction === 'asc' || rule.direction === 'desc')))) return false;
+	if (table.filters !== undefined && !(Array.isArray(table.filters) && table.filters.every((rule) => isRecord(rule) && typeof rule.id === 'string' && typeof rule.fieldId === 'string' && typeof rule.op === 'string' && (rule.value === undefined || typeof rule.value === 'string')))) return false;
 	return Array.isArray(table.columnOrder) && table.columnOrder.every((id) => fieldMap.has(id)) && isRecord(table.columnWidths) && Object.entries(table.columnWidths).every(([id, width]) => fieldMap.has(id) && typeof width === 'number' && width >= 72 && width <= 640);
 }
 
@@ -402,6 +413,8 @@ function withoutView(table: TableViewState): TableViewState {
 	if (!next.frozenRows) delete next.frozenRows;
 	if (!next.hiddenFields?.length) delete next.hiddenFields;
 	if (!next.hiddenRecords?.length) delete next.hiddenRecords;
+	if (!next.sort?.length) delete next.sort;
+	if (!next.filters?.length) delete next.filters;
 	return next;
 }
 
@@ -425,6 +438,14 @@ export function setHidden(collection: Collection, axis: TableAxis, id: string, h
 	if (current.includes(id) === hidden) return collection;
 	const ids = hidden ? [...current, id] : current.filter((entry) => entry !== id);
 	return { ...collection, views: { table: withoutView({ ...collection.views.table, [key]: ids }) }, updatedAt: now() };
+}
+
+export function setSort(collection: Collection, sort: SortRule[]): Collection {
+	return { ...collection, views: { table: withoutView({ ...collection.views.table, sort: sort.slice(0, 3) }) }, updatedAt: now() };
+}
+
+export function setFilters(collection: Collection, filters: FilterRule[]): Collection {
+	return { ...collection, views: { table: withoutView({ ...collection.views.table, filters }) }, updatedAt: now() };
 }
 
 export function showAllHidden(collection: Collection, axis: TableAxis): Collection {

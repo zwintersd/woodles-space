@@ -10,7 +10,8 @@
 	import FindBar from '$lib/FindBar.svelte';
 	import OptionCell from '$lib/OptionCell.svelte';
 	import NumberCell from '$lib/NumberCell.svelte';
-	import { NUMBER_FORMATS, type NumberFormat } from '$lib/numberFormat';
+	import { formatNumber, NUMBER_FORMATS, type NumberFormat } from '$lib/numberFormat';
+	import { queryRecords } from '$lib/viewQuery';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
@@ -23,8 +24,8 @@
 	import { changeFieldType, clearCells, CONVERTIBLE_TYPES, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, setNumberFormat, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
-		type Collection, type CollectionField, type FieldType, type FieldValue
+		isCollection, loadCollections, mirrorStack, setNumberFormat, setSort, setFilters, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		type Collection, type CollectionField, type FieldType, type FieldValue, type FilterRule, type SortRule
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
 	import './data.css';
@@ -55,6 +56,8 @@
 	let textBurstTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastTextKey = '';
 	let dragField = '';
+	let heldRecord = $state<Collection['records'][number] | null>(null);
+	let viewRequest = $state<{ panel: 'sort' | 'filter'; fieldId?: string; at: number } | null>(null);
 	let syncBusy = $state(false);
 	let pickerLoading = $state(false);
 	let sourceStatus = $state('');
@@ -156,6 +159,13 @@
 			if (table.frozenColumns) add('view:unfreeze-columns', 'Unfreeze fields');
 			if (record) add('view:hide-record', 'Hide record', 'Show it again from the toolbar or this menu');
 			if (field) add('view:hide-field', 'Hide field', field.primary ? 'The Primary field stays visible' : 'Values are kept', !field.primary);
+			if (field && !record) {
+				add('view:sort-asc', 'Sort ascending', 'Replaces the current sort');
+				add('view:sort-desc', 'Sort descending', 'Replaces the current sort');
+				add('view:filter-field', 'Filter by this field…');
+			}
+			if (table.sort?.length) add('view:clear-sort', 'Clear sort', 'Back to the order records were added');
+			if (table.filters?.length) add('view:clear-filters', 'Clear filters', 'Shows every unhidden record');
 			if (hiddenRecordCount) add('view:show-records', `Show hidden records (${hiddenRecordCount})`);
 			if (hiddenFieldCount) add('view:show-fields', `Show hidden fields (${hiddenFieldCount})`);
 			return view;
@@ -203,13 +213,27 @@
 	const hiddenRecordIds = $derived(new Set(collection?.views.table.hiddenRecords ?? []));
 	const visibleFields = $derived(orderedFields.filter((field) => field.primary || !hiddenFieldIds.has(field.id)));
 	const hiddenFieldCount = $derived(orderedFields.length - visibleFields.length);
-	/** Each visible record with its place in the whole Collection, which its row number shows. */
-	const visibleRecords = $derived(collection?.records.map((record, index) => ({ record, number: index + 1 })).filter(({ record }) => !hiddenRecordIds.has(record.id)) ?? []);
+	/**
+	 * Each visible record with its place in the whole Collection, which its row
+	 * number shows: unhidden, through the view's filters and sort, frozen rows
+	 * first. The record being edited is held as it was, so it stays put.
+	 */
+	const visibleRecords = $derived.by(() => {
+		if (!collection) return [];
+		const place = new Map(collection.records.map((record, index) => [record.id, index + 1]));
+		const table = collection.views.table;
+		const shown = queryRecords(collection.records.filter((record) => !hiddenRecordIds.has(record.id)), collection.fields, table, displayText, heldRecord);
+		const frozen = table.frozenRows ?? 0;
+		const rows = shown.map((record) => ({ record, number: place.get(record.id)! }));
+		return [...rows.filter(({ number }) => number <= frozen), ...rows.filter(({ number }) => number > frozen)];
+	});
+	const unhiddenCount = $derived((collection?.records.length ?? 0) - (collection?.records.filter((record) => hiddenRecordIds.has(record.id)).length ?? 0));
+	const filtering = $derived(!!collection?.views.table.filters?.length && visibleRecords.length !== unhiddenCount);
 	const hiddenFieldList = $derived(orderedFields.filter((entry) => hiddenFieldIds.has(entry.id)).map((entry) => ({ id: entry.id, label: entry.name })));
 	const hiddenRecordList = $derived((collection?.records ?? []).filter((record) => hiddenRecordIds.has(record.id)).map((record) => ({ id: record.id, label: primaryLabel(record) })));
-	const hiddenRecordCount = $derived((collection?.records.length ?? 0) - visibleRecords.length);
+	const hiddenRecordCount = $derived((collection?.records.length ?? 0) - unhiddenCount);
 	const frozenRecords = $derived(visibleRecords.filter(({ number }) => number <= (collection?.views.table.frozenRows ?? 0)));
-	const scrollingRecords = $derived(visibleRecords.slice(frozenRecords.length));
+	const scrollingRecords = $derived(visibleRecords.filter(({ number }) => number > (collection?.views.table.frozenRows ?? 0)));
 	/** Sticky `left` for each frozen field, after the row numbers and the frozen fields before it. */
 	const frozenOffsets = $derived.by(() => {
 		const offsets = new Map<string, number>();
@@ -351,6 +375,36 @@
 		replaceCollection(next);
 	}
 
+	/** How a cell reads, for sorting and filtering: option labels, a reference's name, a number as formatted. */
+	function displayText(record: Collection['records'][number], field: CollectionField): string {
+		const value = record.values[field.id];
+		if (field.primary) return record.sourceRef ? (sourceCandidate(record.sourceRef)?.text ?? '') : typeof value === 'string' ? value : '';
+		const named = (id: string) => field.config?.options?.find((option) => option.id === id)?.label ?? '';
+		switch (field.type) {
+			case 'select': return typeof value === 'string' ? named(value) : '';
+			case 'multi-select': return Array.isArray(value) ? value.map(named).join(', ') : '';
+			case 'relation': return isRef(value) ? referenceLabel(value) : '';
+			case 'number': return typeof value === 'number' ? formatNumber(value, field.config?.format) : '';
+			case 'checkbox': return value === true ? 'Yes' : '';
+			default: return typeof value === 'string' ? value : '';
+		}
+	}
+
+	/** Keeps the record being worked on where it is, judged as it was when it was picked up. */
+	function hold(recordId: string): void {
+		if (heldRecord?.id === recordId) return;
+		const record = collection?.records.find((entry) => entry.id === recordId);
+		heldRecord = record ? cloneJson(record) : null;
+	}
+
+	function setView(change: 'sort' | 'filters', next: Collection): void {
+		if (!collection) return;
+		heldRecord = null;
+		// Typing a filter's value is one change for undo, not one per key.
+		recordBurst(`view:${change}`);
+		updateLibrary(next, false);
+	}
+
 	function primaryLabel(record: Collection['records'][number]): string {
 		if (!collection) return '';
 		if (record.sourceRef) {
@@ -387,6 +441,8 @@
 	function addNewRecord(): void {
 		if (!collection) return;
 		const next = addRecord(collection);
+		// Held before it shows, so a filter can't hide the row you are about to fill in.
+		heldRecord = next.records.at(-1) ?? null;
 		updateLibrary(next);
 		selectedRecord = next.records.at(-1)?.id ?? '';
 		selectedCell = selectedRecord ? { recordId: selectedRecord, fieldId: collection.fields.find((entry) => entry.primary)?.id ?? '' } : null;
@@ -417,6 +473,7 @@
 	}
 
 	function selectRecord(recordId: string): void {
+		hold(recordId);
 		rangeRecords = [];
 		selectedRecord = recordId;
 		selectedField = '';
@@ -425,6 +482,7 @@
 	}
 
 	function selectCell(recordId: string, fieldId: string): void {
+		hold(recordId);
 		rangeRecords = [];
 		selectedRecord = recordId;
 		selectedField = '';
@@ -521,6 +579,15 @@
 		if (!collection || !selectedCell) return false;
 		const field = collection.fields.find((entry) => entry.id === selectedCell?.fieldId);
 		return field?.type === 'relation' && isRef(activeRecord?.values[field.id] ?? null);
+	}
+
+	/** The arrow a sorted field's header carries, numbered when several fields sort. */
+	function sortMark(field: CollectionField): { text: string; title: string } | null {
+		const rules = collection?.views.table.sort ?? [];
+		const at = rules.findIndex((rule) => rule.fieldId === field.id);
+		if (at === -1) return null;
+		const many = rules.length > 1;
+		return { text: `${rules[at].direction === 'asc' ? '↑' : '↓'}${many ? at + 1 : ''}`, title: `Sorted ${rules[at].direction === 'asc' ? 'ascending' : 'descending'}${many ? `, rule ${at + 1} of ${rules.length}` : ''}` };
 	}
 
 	function fieldGlyph(field: CollectionField): string {
@@ -622,11 +689,16 @@
 		else if (id === 'view:hide-field' && fieldId) next = setHidden(collection, 'columns', fieldId, true);
 		else if (id === 'view:show-records') next = showAllHidden(collection, 'rows');
 		else if (id === 'view:show-fields') next = showAllHidden(collection, 'columns');
+		else if ((id === 'view:sort-asc' || id === 'view:sort-desc') && fieldId) next = setSort(collection, [{ fieldId, direction: id === 'view:sort-asc' ? 'asc' : 'desc' }]);
+		else if (id === 'view:clear-sort') next = setSort(collection, []);
+		else if (id === 'view:clear-filters') next = setFilters(collection, []);
+		else if (id === 'view:filter-field' && fieldId) { viewRequest = { panel: 'filter', fieldId, at: Date.now() }; return; }
 		else if (id.startsWith('view:show-field:')) next = setHidden(collection, 'columns', id.slice('view:show-field:'.length), false);
 		else if (id.startsWith('view:show-record:')) next = setHidden(collection, 'rows', id.slice('view:show-record:'.length), false);
 		if (next === collection) return;
 		if (id === 'view:hide-record') { selectedRecord = ''; selectedCell = null; rangeRecords = []; }
 		if (id === 'view:hide-field') { selectedField = ''; selectedCell = null; }
+		if (id.startsWith('view:sort') || id.startsWith('view:clear')) heldRecord = null;
 		updateLibrary(next);
 	}
 
@@ -907,7 +979,12 @@
 			{ id: 'view:hide-record', label: rangeCount ? `Hide ${rangeCount} records` : 'Hide record', enabled: !!activeRecord, group: 'view' },
 			{ id: 'view:hide-field', label: 'Hide field', enabled: !!selectedFieldForView() && !selectedFieldForView()?.primary, group: 'view' },
 			{ id: 'view:show-records', label: `Show hidden records${hiddenRecordCount ? ` (${hiddenRecordCount})` : ''}`, enabled: hiddenRecordCount > 0, group: 'view' },
-			{ id: 'view:show-fields', label: `Show hidden fields${hiddenFieldCount ? ` (${hiddenFieldCount})` : ''}`, enabled: hiddenFieldCount > 0, group: 'view' }
+			{ id: 'view:show-fields', label: `Show hidden fields${hiddenFieldCount ? ` (${hiddenFieldCount})` : ''}`, enabled: hiddenFieldCount > 0, group: 'view' },
+			{ id: 'view:sort-asc', label: 'Sort by this field, ascending', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:sort-desc', label: 'Sort by this field, descending', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:filter-field', label: 'Filter by this field…', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:clear-sort', label: 'Clear sort', enabled: !!collection.views.table.sort?.length, group: 'view' },
+			{ id: 'view:clear-filters', label: 'Clear filters', enabled: !!collection.views.table.filters?.length, group: 'view' }
 		];
 		const state: HomeSuiteSurfaceState = {
 			artifact: { id: collection.id, kind: 'collection', title: collection.title }, selection: selected,
@@ -1274,7 +1351,13 @@
 	<main class="missing"><span>Collection unavailable</span><h1>This Collection is not on this device.</h1><a href="/homesuite">Back to HomeSuite</a></main>
 {:else}
 	<main class="data-surface">
-		<TableToolbar {collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldList} hiddenRecords={hiddenRecordList} onCommand={command} onImport={importFile} />
+		<TableToolbar
+			{collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldList} hiddenRecords={hiddenRecordList} onCommand={command} onImport={importFile}
+			fields={orderedFields} sort={collection.views.table.sort ?? []} filters={collection.views.table.filters ?? []} {viewRequest}
+			shown={filtering ? visibleRecords.length : null}
+			onSort={(rules: SortRule[]) => collection && setView('sort', setSort(collection, rules))}
+			onFilters={(rules: FilterRule[]) => collection && setView('filters', setFilters(collection, rules))}
+		/>
 		{#if saveIssue}<div class="save-issue" role="status">{saveIssue}</div>{/if}
 		{#if notice}<div class="save-issue notice" role="status">{notice}</div>{/if}
 		{#if findOpen}
@@ -1325,6 +1408,8 @@
 									<span class="field-type">{fieldGlyph(field)}</span>
 									<span>{field.name}</span>
 									{#if field.sourceKey}<small class="synced-field" title="Refreshed from its source app">sync</small>{/if}
+									{#if sortMark(field)}<small class="head-mark sort-mark" title={sortMark(field)!.title}>{sortMark(field)!.text}</small>{/if}
+									{#if collection.views.table.filters?.some((rule) => rule.fieldId === field.id)}<small class="head-mark filter-mark" title="Filtered by this field">⚲</small>{/if}
 								</button>
 								<span class="resize-grip" onpointerdown={(event) => beginResize(event, field)} aria-hidden="true"></span>
 							</th>

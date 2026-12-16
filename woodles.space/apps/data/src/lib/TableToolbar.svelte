@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { Collection } from './collections';
+	import type { Collection, CollectionField, FilterRule, SortRule } from './collections';
+	import ViewControls from './ViewControls.svelte';
 
 	let {
 		collection,
@@ -8,7 +9,14 @@
 		hiddenFields,
 		hiddenRecords,
 		onCommand,
-		onImport
+		onImport,
+		fields,
+		sort,
+		filters,
+		viewRequest,
+		shown,
+		onSort,
+		onFilters
 	}: {
 		collection: Collection;
 		sourceStatus: string;
@@ -18,6 +26,14 @@
 		hiddenRecords: { id: string; label: string }[];
 		onCommand: (id: string) => void;
 		onImport: (file: File | undefined) => void;
+		fields: CollectionField[];
+		sort: SortRule[];
+		filters: FilterRule[];
+		viewRequest: { panel: 'sort' | 'filter'; fieldId?: string; at: number } | null;
+		/** Records left after filtering, when a filter is narrowing them; null when none is. */
+		shown: number | null;
+		onSort: (rules: SortRule[]) => void;
+		onFilters: (rules: FilterRule[]) => void;
 	} = $props();
 
 	let menu = $state<'fields' | 'records' | null>(null);
@@ -49,10 +65,11 @@
 <div class="table-toolbar">
 	<div class="table-intro">
 		<span>COLLECTION</span>
-		<strong>{collection.records.length} records <i>·</i> {collection.fields.length} fields</strong>
+		<strong>{#if shown !== null}<span class="filtered-count">{shown} of {collection.records.length} records</span>{:else}{collection.records.length} records{/if} <i>·</i> {collection.fields.length} fields</strong>
 		{#if connected}<small class="source-status" role="status">{status}</small>{/if}
 	</div>
 	<div class="table-tools">
+		<ViewControls {fields} {sort} {filters} request={viewRequest} {onSort} {onFilters} />
 		{#each [{ kind: 'records' as const, items: hiddenRecords, one: 'record', many: 'records', each: 'view:show-record:', all: 'view:show-records' }, { kind: 'fields' as const, items: hiddenFields, one: 'field', many: 'fields', each: 'view:show-field:', all: 'view:show-fields' }] as group (group.kind)}
 			{#if group.items.length}
 				<div class="hidden-menu" data-menu={group.kind}>

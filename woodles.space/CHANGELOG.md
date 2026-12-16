@@ -20,6 +20,14 @@ so it's not easy to forget.
 
 ## 2026-12-16
 
+- **sort and filter in collections** — `/data` tables have **sort** and
+  **filter** buttons. sort by up to three fields (options sort in their
+  set order, blanks last); filters stack with "and" and fit the field —
+  contains, is / is not, more than, before, is empty. a row you're editing
+  holds its place until you leave it, frozen rows stay pinned, and the
+  header shows ↑ ↓ ⚲ marks. right-click a field to sort or filter by it.
+  both are saved with the view.
+
 - **number formats, and hidden things one at a time** — a number field's
   panel has **show numbers as**: plain, percent (45%), or currency
   ($1,200.50). cells show the format and switch to the bare number while
