@@ -127,3 +127,81 @@ export function queryRecords(
 		return place.get(a.id)! - place.get(b.id)!;
 	});
 }
+
+export type RecordGroup = {
+	/** Stable across edits: an option id (or ids), "checked", the value itself; "" for blank. */
+	key: string;
+	label: string;
+	/** Option ids for select fields, so the header can show their chips. */
+	options?: string[];
+	records: CollectionRecord[];
+};
+
+/** Which group a record falls in; a multi-select groups by the exact set it has, in option order. */
+export function groupKey(record: CollectionRecord, field: CollectionField, text: DisplayText): string {
+	const value = record.values[field.id];
+	if (!field.primary && field.type === 'checkbox') return value === true ? 'checked' : 'unchecked';
+	if (isBlank(record, field, text)) return '';
+	if (field.primary) return text(record, field).trim().toLowerCase();
+	switch (field.type) {
+		case 'select': return typeof value === 'string' && (field.config?.options ?? []).some((entry) => entry.id === value) ? value : '';
+		case 'multi-select': return groupOptions(field, value).join('|');
+		case 'number': return typeof value === 'number' ? String(value) : '';
+		case 'date': return typeof value === 'string' ? value : '';
+		default: return text(record, field).trim().toLowerCase();
+	}
+}
+
+function groupOptions(field: CollectionField, value: unknown): string[] {
+	const chosen = new Set(Array.isArray(value) ? value : []);
+	return (field.config?.options ?? []).map((entry) => entry.id).filter((id) => chosen.has(id));
+}
+
+function groupLabel(record: CollectionRecord, field: CollectionField, key: string, text: DisplayText): string {
+	if (!field.primary && field.type === 'checkbox') return key === 'checked' ? 'Checked' : 'Not checked';
+	if (!key) return `No ${field.name}`;
+	return text(record, field).trim();
+}
+
+/**
+ * Splits records, already filtered and sorted, into groups by one field,
+ * keeping their order inside each. Groups run in the field's sort order
+ * (options in their set order), blanks last; a held record goes by the
+ * values it had when editing began, so it does not jump groups mid-edit.
+ */
+export function groupRecords(
+	records: readonly CollectionRecord[],
+	field: CollectionField,
+	direction: SortRule['direction'],
+	text: DisplayText,
+	held?: CollectionRecord | null
+): RecordGroup[] {
+	const groups = new Map<string, RecordGroup & { first: CollectionRecord }>();
+	for (const record of records) {
+		const judged = held && record.id === held.id ? held : record;
+		const key = groupKey(judged, field, text);
+		let group = groups.get(key);
+		if (!group) {
+			group = { key, label: groupLabel(judged, field, key, text), records: [], first: judged };
+			if (key && !field.primary && (field.type === 'select' || field.type === 'multi-select')) group.options = key.split('|');
+			groups.set(key, group);
+		}
+		group.records.push(record);
+	}
+	const ordered = [...groups.values()];
+	const arrival = new Map(ordered.map((group, index) => [group.key, index]));
+	ordered.sort((a, b) => {
+		if (!a.key !== !b.key && !(field.type === 'checkbox' && !field.primary)) return a.key ? -1 : 1;
+		const order = field.type === 'multi-select' && !field.primary ? optionSets(a.key, b.key, field) * (direction === 'desc' ? -1 : 1) : compare(a.first, b.first, field, direction, text);
+		return order || arrival.get(a.key)! - arrival.get(b.key)!;
+	});
+	return ordered.map(({ first: _, ...group }) => group);
+}
+
+/** Option sets in option order, the way a dictionary orders words: A, A+B, A+C, B. */
+function optionSets(a: string, b: string, field: CollectionField): number {
+	const order = (field.config?.options ?? []).map((entry) => entry.id);
+	const x = a.split('|').map((id) => order.indexOf(id)), y = b.split('|').map((id) => order.indexOf(id));
+	for (let at = 0; at < Math.min(x.length, y.length); at++) if (x[at] !== y[at]) return x[at] - y[at];
+	return x.length - y.length;
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Collection, CollectionField, FilterRule, SortRule } from './collections';
+	import type { Collection, CollectionField, FilterRule, GroupRule, SortRule } from './collections';
 	import ViewControls from './ViewControls.svelte';
 
 	let {
@@ -13,10 +13,13 @@
 		fields,
 		sort,
 		filters,
+		group,
+		groupKeys,
 		viewRequest,
 		shown,
 		onSort,
-		onFilters
+		onFilters,
+		onGroup
 	}: {
 		collection: Collection;
 		sourceStatus: string;
@@ -29,11 +32,14 @@
 		fields: CollectionField[];
 		sort: SortRule[];
 		filters: FilterRule[];
-		viewRequest: { panel: 'sort' | 'filter'; fieldId?: string; at: number } | null;
+		group: GroupRule | null;
+		groupKeys: string[];
+		viewRequest: { panel: 'sort' | 'filter' | 'group'; fieldId?: string; at: number } | null;
 		/** Records left after filtering, when a filter is narrowing them; null when none is. */
 		shown: number | null;
 		onSort: (rules: SortRule[]) => void;
 		onFilters: (rules: FilterRule[]) => void;
+		onGroup: (rule: GroupRule | null) => void;
 	} = $props();
 
 	let menu = $state<'fields' | 'records' | null>(null);
@@ -69,7 +75,7 @@
 		{#if connected}<small class="source-status" role="status">{status}</small>{/if}
 	</div>
 	<div class="table-tools">
-		<ViewControls {fields} {sort} {filters} request={viewRequest} {onSort} {onFilters} />
+		<ViewControls {fields} {sort} {filters} {group} {groupKeys} request={viewRequest} {onSort} {onFilters} {onGroup} />
 		{#each [{ kind: 'records' as const, items: hiddenRecords, one: 'record', many: 'records', each: 'view:show-record:', all: 'view:show-records' }, { kind: 'fields' as const, items: hiddenFields, one: 'field', many: 'fields', each: 'view:show-field:', all: 'view:show-fields' }] as group (group.kind)}
 			{#if group.items.length}
 				<div class="hidden-menu" data-menu={group.kind}>

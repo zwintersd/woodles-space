@@ -11,7 +11,8 @@
 	import OptionCell from '$lib/OptionCell.svelte';
 	import NumberCell from '$lib/NumberCell.svelte';
 	import { formatNumber, NUMBER_FORMATS, type NumberFormat } from '$lib/numberFormat';
-	import { queryRecords } from '$lib/viewQuery';
+	import { groupRecords, queryRecords, type RecordGroup } from '$lib/viewQuery';
+	import { chipStyle, OPTION_SHAPES } from '$lib/multiSelect';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
@@ -24,8 +25,8 @@
 	import { changeFieldType, clearCells, CONVERTIBLE_TYPES, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, setNumberFormat, setSort, setFilters, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
-		type Collection, type CollectionField, type FieldType, type FieldValue, type FilterRule, type SortRule
+		isCollection, loadCollections, mirrorStack, setNumberFormat, setSort, setFilters, setGroup, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		type Collection, type CollectionField, type FieldType, type FieldValue, type FilterRule, type GroupRule, type SortRule
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
 	import './data.css';
@@ -57,7 +58,7 @@
 	let lastTextKey = '';
 	let dragField = '';
 	let heldRecord = $state<Collection['records'][number] | null>(null);
-	let viewRequest = $state<{ panel: 'sort' | 'filter'; fieldId?: string; at: number } | null>(null);
+	let viewRequest = $state<{ panel: 'sort' | 'filter' | 'group'; fieldId?: string; at: number } | null>(null);
 	let syncBusy = $state(false);
 	let pickerLoading = $state(false);
 	let sourceStatus = $state('');
@@ -163,7 +164,9 @@
 				add('view:sort-asc', 'Sort ascending', 'Replaces the current sort');
 				add('view:sort-desc', 'Sort descending', 'Replaces the current sort');
 				add('view:filter-field', 'Filter by this field…');
+				if (table.group?.fieldId !== field.id) add('view:group-field', 'Group by this field', table.group ? 'Replaces the current grouping' : 'Gathers records under each value');
 			}
+			if (table.group) add('view:clear-group', 'Remove grouping');
 			if (table.sort?.length) add('view:clear-sort', 'Clear sort', 'Back to the order records were added');
 			if (table.filters?.length) add('view:clear-filters', 'Clear filters', 'Shows every unhidden record');
 			if (hiddenRecordCount) add('view:show-records', `Show hidden records (${hiddenRecordCount})`);
@@ -218,17 +221,34 @@
 	 * number shows: unhidden, through the view's filters and sort, frozen rows
 	 * first. The record being edited is held as it was, so it stays put.
 	 */
-	const visibleRecords = $derived.by(() => {
+	const recordNumbers = $derived(new Map((collection?.records ?? []).map((record, index) => [record.id, index + 1])));
+	const queriedRecords = $derived.by(() => {
 		if (!collection) return [];
-		const place = new Map(collection.records.map((record, index) => [record.id, index + 1]));
 		const table = collection.views.table;
 		const shown = queryRecords(collection.records.filter((record) => !hiddenRecordIds.has(record.id)), collection.fields, table, displayText, heldRecord);
 		const frozen = table.frozenRows ?? 0;
-		const rows = shown.map((record) => ({ record, number: place.get(record.id)! }));
+		const rows = shown.map((record) => ({ record, number: recordNumbers.get(record.id)! }));
 		return [...rows.filter(({ number }) => number <= frozen), ...rows.filter(({ number }) => number > frozen)];
 	});
+	const groupRule = $derived(collection?.views.table.group ?? null);
+	const groupField = $derived(groupRule ? collection?.fields.find((entry) => entry.id === groupRule.fieldId) : undefined);
+	const collapsedGroups = $derived(new Set(groupRule?.collapsed ?? []));
+	/** Frozen rows stay pinned above the groups; the rest gather under the group field's values. */
+	const recordGroups = $derived.by((): RecordGroup[] | null => {
+		if (!groupRule || !groupField) return null;
+		const frozen = collection?.views.table.frozenRows ?? 0;
+		return groupRecords(queriedRecords.filter(({ number }) => number > frozen).map(({ record }) => record), groupField, groupRule.direction, displayText, heldRecord);
+	});
+	/** Each record on screen, in screen order, with its place in the whole Collection, which its row number shows. Rows in a collapsed group are left out. */
+	const visibleRecords = $derived.by(() => {
+		if (!recordGroups) return queriedRecords;
+		const frozen = collection?.views.table.frozenRows ?? 0;
+		const open = recordGroups.flatMap((group) => collapsedGroups.has(group.key) ? [] : group.records.map((record) => ({ record, number: recordNumbers.get(record.id)! })));
+		return [...queriedRecords.filter(({ number }) => number <= frozen), ...open];
+	});
+	const rowIndexOf = $derived(new Map(visibleRecords.map(({ record }, index) => [record.id, index])));
 	const unhiddenCount = $derived((collection?.records.length ?? 0) - (collection?.records.filter((record) => hiddenRecordIds.has(record.id)).length ?? 0));
-	const filtering = $derived(!!collection?.views.table.filters?.length && visibleRecords.length !== unhiddenCount);
+	const filtering = $derived(!!collection?.views.table.filters?.length && queriedRecords.length !== unhiddenCount);
 	const hiddenFieldList = $derived(orderedFields.filter((entry) => hiddenFieldIds.has(entry.id)).map((entry) => ({ id: entry.id, label: entry.name })));
 	const hiddenRecordList = $derived((collection?.records ?? []).filter((record) => hiddenRecordIds.has(record.id)).map((record) => ({ id: record.id, label: primaryLabel(record) })));
 	const hiddenRecordCount = $derived((collection?.records.length ?? 0) - unhiddenCount);
@@ -397,7 +417,37 @@
 		heldRecord = record ? cloneJson(record) : null;
 	}
 
-	function setView(change: 'sort' | 'filters', next: Collection): void {
+	/** Folding a group is a way of looking, not an edit: it saves with the view but leaves undo alone. */
+	function applyGroup(rule: GroupRule | null): void {
+		if (!collection) return;
+		const current = collection.views.table.group;
+		const next = setGroup(collection, rule);
+		if (rule && current && rule.fieldId === current.fieldId && rule.direction === current.direction) { updateLibrary(next, false); return; }
+		setView('group', next);
+	}
+
+	function toggleGroup(key: string): void {
+		if (!groupRule) return;
+		const shut = collapsedGroups.has(key);
+		applyGroup({ ...groupRule, collapsed: shut ? (groupRule.collapsed ?? []).filter((entry) => entry !== key) : [...(groupRule.collapsed ?? []), key] });
+	}
+
+	/** What a new record takes to land in a group: the group's own value, where the field can hold one. */
+	function groupPreset(group: RecordGroup): FieldValue | undefined {
+		const field = groupField;
+		if (!field || field.sourceKey || (field.type === 'relation' && !field.primary) || !group.key) return undefined;
+		if (field.primary) return group.label;
+		switch (field.type) {
+			case 'checkbox': return group.key === 'checked' ? true : undefined;
+			case 'select': return group.key;
+			case 'multi-select': return group.key.split('|');
+			case 'number': return Number(group.key);
+			case 'date': return group.key;
+			default: return group.label;
+		}
+	}
+
+	function setView(change: 'sort' | 'filters' | 'group', next: Collection): void {
 		if (!collection) return;
 		heldRecord = null;
 		// Typing a filter's value is one change for undo, not one per key.
@@ -438,14 +488,21 @@
 		} catch { /* A cold reference remains visible. */ }
 	}
 
-	function addNewRecord(): void {
+	function addNewRecord(group?: RecordGroup): void {
 		if (!collection) return;
-		const next = addRecord(collection);
+		let next = addRecord(collection);
+		const preset = group ? groupPreset(group) : undefined;
+		const fresh = next.records.at(-1);
+		if (fresh && groupField && preset !== undefined) next = setCellValue(next, fresh.id, groupField.id, preset);
+		if (group && collapsedGroups.has(group.key) && groupRule) next = setGroup(next, { ...groupRule, collapsed: groupRule.collapsed?.filter((key) => key !== group.key) });
 		// Held before it shows, so a filter can't hide the row you are about to fill in.
 		heldRecord = next.records.at(-1) ?? null;
 		updateLibrary(next);
 		selectedRecord = next.records.at(-1)?.id ?? '';
 		selectedCell = selectedRecord ? { recordId: selectedRecord, fieldId: collection.fields.find((entry) => entry.primary)?.id ?? '' } : null;
+		// Straight into its first cell, so you can type its name.
+		const cell = selectedCell;
+		if (cell) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${cell.recordId}:${cell.fieldId}"] input`)?.focus());
 	}
 
 	function addExternal(candidate: ReferenceCandidate): void {
@@ -693,12 +750,14 @@
 		else if (id === 'view:clear-sort') next = setSort(collection, []);
 		else if (id === 'view:clear-filters') next = setFilters(collection, []);
 		else if (id === 'view:filter-field' && fieldId) { viewRequest = { panel: 'filter', fieldId, at: Date.now() }; return; }
+		else if (id === 'view:group-field' && fieldId) next = setGroup(collection, { fieldId, direction: 'asc' });
+		else if (id === 'view:clear-group') next = setGroup(collection, null);
 		else if (id.startsWith('view:show-field:')) next = setHidden(collection, 'columns', id.slice('view:show-field:'.length), false);
 		else if (id.startsWith('view:show-record:')) next = setHidden(collection, 'rows', id.slice('view:show-record:'.length), false);
 		if (next === collection) return;
 		if (id === 'view:hide-record') { selectedRecord = ''; selectedCell = null; rangeRecords = []; }
 		if (id === 'view:hide-field') { selectedField = ''; selectedCell = null; }
-		if (id.startsWith('view:sort') || id.startsWith('view:clear')) heldRecord = null;
+		if (id.startsWith('view:sort') || id.startsWith('view:clear') || id === 'view:group-field') heldRecord = null;
 		updateLibrary(next);
 	}
 
@@ -984,7 +1043,9 @@
 			{ id: 'view:sort-desc', label: 'Sort by this field, descending', enabled: !!selectedFieldForView(), group: 'view' },
 			{ id: 'view:filter-field', label: 'Filter by this field…', enabled: !!selectedFieldForView(), group: 'view' },
 			{ id: 'view:clear-sort', label: 'Clear sort', enabled: !!collection.views.table.sort?.length, group: 'view' },
-			{ id: 'view:clear-filters', label: 'Clear filters', enabled: !!collection.views.table.filters?.length, group: 'view' }
+			{ id: 'view:clear-filters', label: 'Clear filters', enabled: !!collection.views.table.filters?.length, group: 'view' },
+			{ id: 'view:group-field', label: 'Group by this field', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:clear-group', label: 'Remove grouping', enabled: !!collection.views.table.group, group: 'view' }
 		];
 		const state: HomeSuiteSurfaceState = {
 			artifact: { id: collection.id, kind: 'collection', title: collection.title }, selection: selected,
@@ -1354,9 +1415,10 @@
 		<TableToolbar
 			{collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldList} hiddenRecords={hiddenRecordList} onCommand={command} onImport={importFile}
 			fields={orderedFields} sort={collection.views.table.sort ?? []} filters={collection.views.table.filters ?? []} {viewRequest}
-			shown={filtering ? visibleRecords.length : null}
+			shown={filtering ? queriedRecords.length : null}
 			onSort={(rules: SortRule[]) => collection && setView('sort', setSort(collection, rules))}
 			onFilters={(rules: FilterRule[]) => collection && setView('filters', setFilters(collection, rules))}
+			group={groupField ? groupRule : null} groupKeys={recordGroups?.map((group) => group.key) ?? []} onGroup={applyGroup}
 		/>
 		{#if saveIssue}<div class="save-issue" role="status">{saveIssue}</div>{/if}
 		{#if notice}<div class="save-issue notice" role="status">{notice}</div>{/if}
@@ -1410,6 +1472,7 @@
 									{#if field.sourceKey}<small class="synced-field" title="Refreshed from its source app">sync</small>{/if}
 									{#if sortMark(field)}<small class="head-mark sort-mark" title={sortMark(field)!.title}>{sortMark(field)!.text}</small>{/if}
 									{#if collection.views.table.filters?.some((rule) => rule.fieldId === field.id)}<small class="head-mark filter-mark" title="Filtered by this field">⚲</small>{/if}
+									{#if groupRule?.fieldId === field.id}<small class="head-mark group-mark" title="Grouped by this field">▤</small>{/if}
 								</button>
 								<span class="resize-grip" onpointerdown={(event) => beginResize(event, field)} aria-hidden="true"></span>
 							</th>
@@ -1421,12 +1484,47 @@
 					{/each}
 				</thead>
 				<tbody>
-					{#each scrollingRecords as { record, number }, index (record.id)}
-						{@render recordRow(record, frozenRecords.length + index, number)}
-					{/each}
+					{#if recordGroups}
+						{#each recordGroups as group (group.key)}
+							{@const shut = collapsedGroups.has(group.key)}
+							<tr class="group-row" class:shut data-group={group.key}>
+								<td colspan={visibleFields.length + 2}>
+									<div class="group-head">
+										<button class="group-toggle" aria-expanded={!shut} onclick={() => toggleGroup(group.key)}>
+											<svg class="group-caret" aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1.5 7 5 3 8.5" /></svg>
+											{#if group.options && groupField}
+												<span class="group-chips">
+													{#each group.options as optionId (optionId)}
+														{@const at = (groupField.config?.options ?? []).findIndex((entry) => entry.id === optionId)}
+														{#if at !== -1}
+															{@const chip = chipStyle(groupField.config!.options![at], at)}
+															<span class="ms-chip" style={chip.style}><svg class="ms-mark" aria-hidden="true" width="10" height="10" viewBox="0 0 12 12"><path d={OPTION_SHAPES[chip.shape]} /></svg><span>{chip.label}</span></span>
+														{/if}
+													{/each}
+												</span>
+											{:else}
+												<span class="group-label" class:blank={!group.key || group.key === 'unchecked'}>{group.label}</span>
+											{/if}
+										</button>
+										<span class="group-count">{group.records.length}</span>
+										<button class="group-add" title={`New record in ${group.label}`} aria-label={`New record in ${group.label}`} onclick={() => addNewRecord(group)}>＋</button>
+									</div>
+								</td>
+							</tr>
+							{#if !shut}
+								{#each group.records as record (record.id)}
+									{@render recordRow(record, rowIndexOf.get(record.id) ?? 0, recordNumbers.get(record.id) ?? 0)}
+								{/each}
+							{/if}
+						{/each}
+					{:else}
+						{#each scrollingRecords as { record, number }, index (record.id)}
+							{@render recordRow(record, frozenRecords.length + index, number)}
+						{/each}
+					{/if}
 					<tr class="new-record-row">
 						<td></td>
-						<td colspan={Math.max(1, visibleFields.length + 1)}><button onclick={addNewRecord}>＋ New record</button></td>
+						<td colspan={Math.max(1, visibleFields.length + 1)}><button onclick={() => addNewRecord()}>＋ New record</button></td>
 					</tr>
 				</tbody>
 			</table>

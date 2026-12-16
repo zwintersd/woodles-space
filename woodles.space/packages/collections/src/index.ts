@@ -41,6 +41,8 @@ export type FilterOp =
 	| 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'before' | 'after' | 'checked' | 'unchecked' | 'has' | 'has-not';
 /** One condition; a view shows records meeting all of them. `value` is text, a number as typed, a date, or an option id. */
 export type FilterRule = { id: string; fieldId: string; op: FilterOp; value?: string };
+/** Records gather under each value of one field; `collapsed` holds the group keys folded shut. */
+export type GroupRule = { fieldId: string; direction: 'asc' | 'desc'; collapsed?: string[] };
 export type TableViewState = {
 	columnOrder: string[];
 	columnWidths: Record<string, number>;
@@ -54,6 +56,7 @@ export type TableViewState = {
 	/** Applied in order; ties fall back to the Collection's own order. Rules for a deleted field are skipped. */
 	sort?: SortRule[];
 	filters?: FilterRule[];
+	group?: GroupRule;
 };
 export type Collection = {
 	id: string;
@@ -131,6 +134,7 @@ export function isCollection(value: unknown): value is Collection {
 	const table = value.views.table;
 	if (!isCount(table.frozenColumns) || !isCount(table.frozenRows) || !isIdList(table.hiddenFields) || !isIdList(table.hiddenRecords)) return false;
 	if (table.sort !== undefined && !(Array.isArray(table.sort) && table.sort.every((rule) => isRecord(rule) && typeof rule.fieldId === 'string' && (rule.direction === 'asc' || rule.direction === 'desc')))) return false;
+	if (table.group !== undefined && !(isRecord(table.group) && typeof table.group.fieldId === 'string' && (table.group.direction === 'asc' || table.group.direction === 'desc') && (table.group.collapsed === undefined || (Array.isArray(table.group.collapsed) && table.group.collapsed.every((key) => typeof key === 'string'))))) return false;
 	if (table.filters !== undefined && !(Array.isArray(table.filters) && table.filters.every((rule) => isRecord(rule) && typeof rule.id === 'string' && typeof rule.fieldId === 'string' && typeof rule.op === 'string' && (rule.value === undefined || typeof rule.value === 'string')))) return false;
 	return Array.isArray(table.columnOrder) && table.columnOrder.every((id) => fieldMap.has(id)) && isRecord(table.columnWidths) && Object.entries(table.columnWidths).every(([id, width]) => fieldMap.has(id) && typeof width === 'number' && width >= 72 && width <= 640);
 }
@@ -373,7 +377,8 @@ export function deleteField(collection: Collection, fieldId: string): Collection
 			columnOrder: collection.views.table.columnOrder.filter((id) => id !== fieldId),
 			columnWidths: Object.fromEntries(Object.entries(collection.views.table.columnWidths).filter(([id]) => id !== fieldId)),
 			frozenColumns: frozenAfterRemoval(collection.views.table.frozenColumns, collection.views.table.columnOrder.indexOf(fieldId)),
-			hiddenFields: collection.views.table.hiddenFields?.filter((id) => id !== fieldId)
+			hiddenFields: collection.views.table.hiddenFields?.filter((id) => id !== fieldId),
+			group: collection.views.table.group?.fieldId === fieldId ? undefined : collection.views.table.group
 		}) },
 		updatedAt: now()
 	};
@@ -415,6 +420,8 @@ function withoutView(table: TableViewState): TableViewState {
 	if (!next.hiddenRecords?.length) delete next.hiddenRecords;
 	if (!next.sort?.length) delete next.sort;
 	if (!next.filters?.length) delete next.filters;
+	if (!next.group) delete next.group;
+	else if (!next.group.collapsed?.length) { const { collapsed: _, ...group } = next.group; next.group = group; }
 	return next;
 }
 
@@ -442,6 +449,10 @@ export function setHidden(collection: Collection, axis: TableAxis, id: string, h
 
 export function setSort(collection: Collection, sort: SortRule[]): Collection {
 	return { ...collection, views: { table: withoutView({ ...collection.views.table, sort: sort.slice(0, 3) }) }, updatedAt: now() };
+}
+
+export function setGroup(collection: Collection, group: GroupRule | null): Collection {
+	return { ...collection, views: { table: withoutView({ ...collection.views.table, group: group ?? undefined }) }, updatedAt: now() };
 }
 
 export function setFilters(collection: Collection, filters: FilterRule[]): Collection {

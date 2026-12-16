@@ -1,31 +1,40 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import type { CollectionField, FilterOp, FilterRule, SortRule } from './collections';
+	import type { CollectionField, FilterOp, FilterRule, GroupRule, SortRule } from './collections';
 	import { defaultFilter, filterOps, isActive, needsValue } from './viewQuery';
 
 	let {
 		fields,
 		sort,
 		filters,
+		group,
+		groupKeys,
 		request,
 		onSort,
-		onFilters
+		onFilters,
+		onGroup
 	}: {
 		/** Every field, hidden ones included: a view can sort or filter by what it doesn't show. */
 		fields: CollectionField[];
 		sort: SortRule[];
 		filters: FilterRule[];
 		/** Set from outside (a header's menu) to open a panel, with a field to start a filter on. */
-		request: { panel: 'sort' | 'filter'; fieldId?: string; at: number } | null;
+		group: GroupRule | null;
+		/** Every group the view shows now, for collapsing them all at once. */
+		groupKeys: string[];
+		request: { panel: 'sort' | 'filter' | 'group'; fieldId?: string; at: number } | null;
 		onSort: (rules: SortRule[]) => void;
 		onFilters: (rules: FilterRule[]) => void;
+		onGroup: (rule: GroupRule | null) => void;
 	} = $props();
 
 	const MAX_SORTS = 3;
-	let open = $state<'sort' | 'filter' | null>(null);
+	let open = $state<'sort' | 'filter' | 'group' | null>(null);
 	const byId = $derived(new Map(fields.map((entry) => [entry.id, entry])));
 	const liveSort = $derived(sort.filter((rule) => byId.has(rule.fieldId)));
 	const activeFilters = $derived(filters.filter((rule) => isActive(rule, byId.get(rule.fieldId))).length);
+	const groupField = $derived(group ? byId.get(group.fieldId) : undefined);
+	const allShut = $derived(groupKeys.length > 0 && groupKeys.every((key) => group?.collapsed?.includes(key)));
 	const unsorted = $derived(fields.filter((entry) => !liveSort.some((rule) => rule.fieldId === entry.id)));
 
 	function directionLabels(field: CollectionField | undefined): [string, string] {
@@ -76,6 +85,7 @@
 		untrack(() => {
 			open = asked.panel;
 			if (asked.panel === 'filter' && asked.fieldId) addFilter(asked.fieldId);
+			if (asked.panel === 'group' && asked.fieldId) onGroup({ fieldId: asked.fieldId, direction: 'asc' });
 		});
 	});
 
@@ -166,6 +176,42 @@
 				<button class="view-add" onclick={() => addFilter()}>+ Add filter</button>
 				{#if filters.length}<button class="view-clear" onclick={() => onFilters([])}>Clear filters</button>{/if}
 			</div>
+		</div>
+	{/if}
+</div>
+
+<div class="view-control" data-control="group">
+	<button class:active={!!groupField} aria-haspopup="dialog" aria-expanded={open === 'group'} onclick={() => (open = open === 'group' ? null : 'group')} title="Group records">
+		▤ Group{#if groupField}<b>1</b>{/if}
+	</button>
+	{#if open === 'group'}
+		<div class="view-panel" data-panel="group" role="dialog" aria-label="Group records">
+			<p class="view-hint">{groupField ? 'Records gathered under each value of' : 'Gather records under each value of a field.'}</p>
+			{#if group && groupField}
+				{@const [up, down] = directionLabels(groupField)}
+				<div class="view-rule">
+					<span class="view-step">by</span>
+					<select aria-label="Group field" value={group.fieldId} onchange={(event) => onGroup({ fieldId: event.currentTarget.value, direction: 'asc' })}>
+						{#each fields as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+					</select>
+					<select aria-label="Group order" value={group.direction} onchange={(event) => onGroup({ ...group, direction: event.currentTarget.value as GroupRule['direction'] })}>
+						<option value="asc">{up}</option>
+						<option value="desc">{down}</option>
+					</select>
+					<button class="view-remove" aria-label="Stop grouping" onclick={() => onGroup(null)}>×</button>
+				</div>
+				<div class="view-foot">
+					<button class="view-add" disabled={!groupKeys.length} onclick={() => onGroup({ ...group, collapsed: allShut ? [] : [...groupKeys] })}>{allShut ? 'Expand all' : 'Collapse all'}</button>
+					<button class="view-clear" onclick={() => onGroup(null)}>Remove grouping</button>
+				</div>
+			{:else}
+				<div class="view-foot">
+					<select class="view-add" aria-label="Group by" value="" onchange={(event) => { if (event.currentTarget.value) onGroup({ fieldId: event.currentTarget.value, direction: 'asc' }); event.currentTarget.value = ''; }}>
+						<option value="" disabled>+ Group by…</option>
+						{#each fields as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+					</select>
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>

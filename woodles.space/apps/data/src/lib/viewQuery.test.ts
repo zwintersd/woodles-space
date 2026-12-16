@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addField, addRecord, createCollection, isCollection, setCellValue, setFilters, setSort, type Collection, type CollectionField, type CollectionRecord, type FilterRule } from './collections';
-import { defaultFilter, isActive, queryRecords, type DisplayText } from './viewQuery';
+import { addField, addRecord, createCollection, deleteField, isCollection, setCellValue, setFilters, setGroup, setSort, type Collection, type CollectionField, type CollectionRecord, type FilterRule } from './collections';
+import { defaultFilter, groupRecords, isActive, queryRecords, type DisplayText } from './viewQuery';
 
 function build() {
 	let collection = createCollection('Concepts');
@@ -94,5 +94,52 @@ describe('filtering a view', () => {
 		const cleared = setFilters(setSort(viewed, []), []);
 		expect(cleared.views.table.sort).toBeUndefined();
 		expect(cleared.views.table.filters).toBeUndefined();
+	});
+});
+
+describe('grouping a view', () => {
+	const grouped = (collection: Collection, field: CollectionField, direction: 'asc' | 'desc' = 'asc', held?: CollectionRecord) =>
+		groupRecords(collection.records, field, direction, text, held).map((group) => [group.label, titles(collection, group.records)]);
+
+	it('gathers records under each option in its set order, with blanks last', () => {
+		const { collection, stage } = build();
+		expect(grouped(collection, stage)).toEqual([
+			['Reading', ['Behavioral cusps', 'Item 9']],
+			['Practising', ['Relational frame theory']],
+			['Done', ['matching law']],
+			['No Stage', ['Item 10']]
+		]);
+		expect(grouped(collection, stage, 'desc').map(([label]) => label)).toEqual(['Done', 'Practising', 'Reading', 'No Stage']);
+	});
+	it('groups a multi-select by the exact set chosen, ordered like words in a dictionary', () => {
+		const { collection, tags } = build();
+		const groups = groupRecords(collection.records, tags, 'asc', text);
+		expect(groups.map((group) => group.options?.length ?? 0)).toEqual([1, 2, 1, 0]);
+		expect(groups.map((group) => titles(collection, group.records))).toEqual([['matching law'], ['Relational frame theory'], ['Item 10'], ['Behavioral cusps', 'Item 9']]);
+	});
+	it('splits a checkbox into checked and not, and keeps the sort inside each group', () => {
+		const { collection, read, name } = build();
+		const sorted = setSort(collection, [{ fieldId: name.id, direction: 'desc' }]);
+		const records = queryRecords(sorted.records, sorted.fields, sorted.views.table, text);
+		expect(groupRecords(records, read, 'desc', text).map((group) => [group.label, titles(sorted, group.records)])).toEqual([
+			['Checked', ['matching law', 'Item 10']],
+			['Not checked', ['Relational frame theory', 'Item 9', 'Behavioral cusps']]
+		]);
+	});
+	it('keeps a record being edited in the group it started in', () => {
+		const { collection, stage, opt } = build();
+		const before = collection.records[1];
+		const moved = setCellValue(collection, before.id, stage.id, opt(stage, 'Done'));
+		expect(grouped(moved, stage, 'asc', before)[0]).toEqual(['Reading', ['Behavioral cusps', 'Item 9']]);
+		expect(grouped(moved, stage)[0]).toEqual(['Reading', ['Item 9']]);
+	});
+	it('saves with the view, drops an empty collapsed list, and goes when its field does', () => {
+		const { collection, stage, opt } = build();
+		const withGroup = setGroup(collection, { fieldId: stage.id, direction: 'asc', collapsed: [opt(stage, 'Done')] });
+		expect(isCollection(withGroup)).toBe(true);
+		expect(setGroup(withGroup, { fieldId: stage.id, direction: 'asc', collapsed: [] }).views.table.group).toEqual({ fieldId: stage.id, direction: 'asc' });
+		expect('group' in setGroup(withGroup, null).views.table).toBe(false);
+		expect(deleteField(withGroup, stage.id).views.table.group).toBeUndefined();
+		expect(isCollection({ ...withGroup, views: { table: { ...withGroup.views.table, group: { fieldId: stage.id } } } })).toBe(false);
 	});
 });

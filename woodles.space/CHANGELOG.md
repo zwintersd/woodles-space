@@ -20,6 +20,14 @@ so it's not easy to forget.
 
 ## 2026-12-16
 
+- **group records in collections** — the new **group** button in `/data`
+  (or right-click a field → group by this field) gathers records under
+  each value: options in their set order with their chips, checked / not
+  checked, blanks last. fold a group shut and it stays shut; its ＋ adds a
+  record already set to that group's value. sorting still applies inside
+  each group, and a record you're editing doesn't jump groups until you
+  leave it. new records now put the cursor straight in their name.
+
 - **sort and filter in collections** — `/data` tables have **sort** and
   **filter** buttons. sort by up to three fields (options sort in their
   set order, blanks last); filters stack with "and" and fit the field —
