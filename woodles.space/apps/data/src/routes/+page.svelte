@@ -8,7 +8,7 @@
 	import { boardLibrary } from '../../../whiteboard/src/lib/library';
 	import FieldDialog from '$lib/FieldDialog.svelte';
 	import FindBar from '$lib/FindBar.svelte';
-	import MultiSelectCell from '$lib/MultiSelectCell.svelte';
+	import OptionCell from '$lib/OptionCell.svelte';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
@@ -323,7 +323,8 @@
 		const current = collection.records.find((entry) => entry.id === recordId)?.values[field.id];
 		selectedCell = { recordId, fieldId: field.id };
 		selectedRecord = recordId;
-		updateLibrary(setCellValue(added.collection, recordId, field.id, [...(Array.isArray(current) ? current : []), added.option.id]));
+		const next = field.type === 'select' ? added.option.id : [...(Array.isArray(current) ? current : []), added.option.id];
+		updateLibrary(setCellValue(added.collection, recordId, field.id, next));
 	}
 
 	function removeRelation(recordId: string, field: CollectionField): void {
@@ -890,6 +891,13 @@
 		else if (message.action === 'focus') document.querySelector<HTMLElement>('.data-table input')?.focus();
 	}
 
+	/** Sideways arrows leave a cell unless they would move a text caret; number, date, and button cells have none. */
+	function caretAt(target: EventTarget | null, edge: 'start' | 'end'): boolean {
+		if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) || target.selectionStart === null) return true;
+		if (target.selectionStart !== target.selectionEnd) return false;
+		return edge === 'start' ? target.selectionStart === 0 : target.selectionStart === target.value.length;
+	}
+
 	function cellKeydown(event: KeyboardEvent, rowIndex: number, colIndex: number, recordId: string, fieldId: string): void {
 		if (!collection) return;
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
@@ -898,8 +906,8 @@
 		const rows = visibleRecords.map(({ record }) => record);
 		if (event.key === 'ArrowDown') nextRow = Math.min(rows.length - 1, rowIndex + 1);
 		else if (event.key === 'ArrowUp') nextRow = Math.max(0, rowIndex - 1);
-		else if (event.key === 'ArrowRight' && (event.target as HTMLInputElement).selectionStart === (event.target as HTMLInputElement).value?.length) nextCol = Math.min(visibleFields.length - 1, colIndex + 1);
-		else if (event.key === 'ArrowLeft' && (event.target as HTMLInputElement).selectionStart === 0) nextCol = Math.max(0, colIndex - 1);
+		else if (event.key === 'ArrowRight' && caretAt(event.target, 'end')) nextCol = Math.min(visibleFields.length - 1, colIndex + 1);
+		else if (event.key === 'ArrowLeft' && caretAt(event.target, 'start')) nextCol = Math.max(0, colIndex - 1);
 		else if (event.key === 'Tab') { nextCol = colIndex + (event.shiftKey ? -1 : 1); if (nextCol < 0) { nextCol = visibleFields.length - 1; nextRow = Math.max(0, rowIndex - 1); } if (nextCol >= visibleFields.length) { nextCol = 0; nextRow++; if (nextRow >= rows.length) { addNewRecord(); return; } } }
 		else if (event.key === 'Enter') { nextRow = Math.min(rows.length, rowIndex + 1); if (nextRow === rows.length) { addNewRecord(); return; } }
 		else return;
@@ -1086,6 +1094,18 @@
 			const target = event.target as HTMLElement | null;
 			if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
 			event.preventDefault();
+			// A key pressed in a cell clears that cell; only a selected row, by its number, deletes the record.
+			const cell = target?.closest<HTMLElement>('td[data-cell]');
+			if (cell) {
+				const key = cell.dataset.cell ?? '';
+				const recordId = key.slice(0, key.lastIndexOf(':')), fieldId = key.slice(key.lastIndexOf(':') + 1);
+				const field = collection.fields.find((entry) => entry.id === fieldId);
+				const record = collection.records.find((entry) => entry.id === recordId);
+				if (!field || !record || (field.primary && record.sourceRef)) return;
+				if (field.type === 'checkbox' && record.values[field.id] === true) mutateCell(recordId, field, false);
+				else if (field.type === 'relation' && isRef(record.values[field.id] ?? null)) removeRelation(recordId, field);
+				return;
+			}
 			const selectedRelation = selectedCell && collection.fields.find((field) => field.id === selectedCell?.fieldId);
 			if (selectedRelation?.type === 'relation' && isRef(activeRecord?.values[selectedRelation.id] ?? null)) command('relation:remove');
 			else command('record:delete');
@@ -1171,24 +1191,14 @@
 						onchange={(event) => mutateCell(record.id, field, event.currentTarget.value || null)}
 						{onkeydown}
 					/>
-				{:else if field.type === 'select'}
-					<select
-						aria-label={cellLabel(field, record)}
-						value={typeof value === 'string' ? value : ''}
-						onfocus={() => selectCell(record.id, field.id)}
-						onchange={(event) => mutateCell(record.id, field, event.currentTarget.value || null)}
-						{onkeydown}
-					>
-						<option value="">—</option>
-						{#each field.config?.options ?? [] as option}<option value={option.id}>{option.label}</option>{/each}
-					</select>
-				{:else if field.type === 'multi-select'}
-					<MultiSelectCell
+				{:else if field.type === 'select' || field.type === 'multi-select'}
+					<OptionCell
+						single={field.type === 'select'}
 						options={field.config?.options ?? []}
-						value={Array.isArray(value) ? value : []}
+						value={Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : []}
 						width={collection?.views.table.columnWidths[field.id] ?? 160}
 						label={cellLabel(field, record)}
-						onchange={(ids) => mutateCell(record.id, field, ids)}
+						onchange={(ids) => mutateCell(record.id, field, field.type === 'select' ? ids[0] ?? null : ids)}
 						oncreate={(label) => createOption(record.id, field, label)}
 						onfocus={() => selectCell(record.id, field.id)}
 						{onkeydown}

@@ -20,6 +20,13 @@ so it's not easy to forget.
 
 ## 2026-12-16
 
+- **select fields catch up, and keys behave in every cell** — single-select
+  cells in `/data` get the same colored chip, quick-pick palette (picking
+  closes it), number keys, and toggle rail as multi-select. left and right
+  arrows now move out of number, date, checkbox, select, and relation
+  cells instead of sticking; in text they still walk the caret first.
+  delete or backspace on a checkbox or relation cell clears that cell
+  rather than deleting the whole record.
 - **multi-select, with punch** — multi-select cells in `/data` drop the
   grey browser list for colored chips: each option has its own swatch and
   shape, overflow folds into a dark +N, and options you made before keep a
