@@ -74,7 +74,32 @@ const COLLECTION_SOURCES: readonly CollectionSource[] = [
 	'marginalia-arcade-games', 'marginalia-arcade-primitives', 'marginalia-arcade-copy',
 	'whiteboard-stack'
 ];
-const TINTS = ['#e8dff0', '#f5e5d9', '#e0ece5', '#e5eafa', '#f4ebc9'];
+/** Pastels options were given before swatches; each maps to the swatch at its index. */
+const LEGACY_TINTS = ['#e8dff0', '#f5e5d9', '#e0ece5', '#e5eafa', '#f4ebc9'];
+
+export type OptionShape = 'circle' | 'triangle' | 'square' | 'diamond' | 'star' | 'hex';
+/** An option's colors: soft `fill` behind deep `ink` text, `solid` for its mark and `on` for text set on `solid`. The shape tells options apart without color. */
+export type OptionSwatch = { fill: string; solid: string; ink: string; on: string; shape: OptionShape };
+export const OPTION_SWATCHES: readonly OptionSwatch[] = [
+	{ fill: '#e9dcf7', solid: '#6d3fc0', ink: '#4a2a73', on: '#ffffff', shape: 'star' },
+	{ fill: '#fde2cf', solid: '#b04a15', ink: '#7a3412', on: '#ffffff', shape: 'hex' },
+	{ fill: '#d6efdf', solid: '#23794a', ink: '#1f5132', on: '#ffffff', shape: 'diamond' },
+	{ fill: '#dbe6ff', solid: '#2f5bd3', ink: '#1e3a8a', on: '#ffffff', shape: 'square' },
+	{ fill: '#fbeeb0', solid: '#d9a900', ink: '#5e4400', on: '#3d2c00', shape: 'triangle' },
+	{ fill: '#fbd9e3', solid: '#c22f63', ink: '#7d1d42', on: '#ffffff', shape: 'circle' }
+];
+
+/** The tint stored on the option at `index`: a swatch's fill. */
+export function optionTint(index: number): string { return OPTION_SWATCHES[index % OPTION_SWATCHES.length].fill; }
+
+/** The swatch an option's stored tint names; an unknown tint falls back to the option's place in the field. */
+export function optionSwatch(tint: string, index = 0): OptionSwatch {
+	const wanted = tint.toLowerCase();
+	const found = OPTION_SWATCHES.find((swatch) => swatch.fill === wanted);
+	if (found) return found;
+	const legacy = LEGACY_TINTS.indexOf(wanted);
+	return OPTION_SWATCHES[(legacy === -1 ? index : legacy) % OPTION_SWATCHES.length];
+}
 
 export function isWoodlesRef(value: unknown): value is WoodlesRef {
 	if (!isRecord(value)) return false;
@@ -152,7 +177,7 @@ export function cloneJson<T>(value: T): T { return JSON.parse(JSON.stringify(val
 
 function field(id: string, name: string, type: FieldType, primary = false, options?: string[]): CollectionField {
 	const createdAt = now();
-	return { id, name, type, primary, createdAt, ...(options ? { config: { options: options.map((label, index) => ({ id: makeId('opt'), label, tint: TINTS[index % TINTS.length] })) } } : {}) };
+	return { id, name, type, primary, createdAt, ...(options ? { config: { options: options.map((label, index) => ({ id: makeId('opt'), label, tint: optionTint(index) })) } } : {}) };
 }
 
 export type CollectionTemplate =
