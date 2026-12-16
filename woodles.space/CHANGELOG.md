@@ -28,6 +28,8 @@ so it's not easy to forget.
   option. a focused cell takes 1–9 directly, and delete clears it. a field
   with five or fewer options that fit the column becomes a rail of
   one-click toggles instead; widen the column to get it.
+  new options can be added from the palette's **add option** row or the
+  field panel's **add option** button.
 
 ## 2026-12-15
 

@@ -21,7 +21,7 @@
 	import { clearCells, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, optionTint, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		isCollection, loadCollections, mirrorStack, addOption, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
 		type Collection, type CollectionField, type FieldType, type FieldValue
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
@@ -318,14 +318,12 @@
 	/** A label typed in the option picker becomes a new option, chosen in the same step so one undo takes both back. */
 	function createOption(recordId: string, field: CollectionField, label: string): void {
 		if (!collection) return;
-		const known = field.config?.options ?? [];
-		const option = { id: `opt-${crypto.randomUUID()}`, label, tint: optionTint(known.length) };
-		const fields = collection.fields.map((entry) => entry.id === field.id ? { ...entry, config: { ...entry.config, options: [...known, option] } } : entry);
-		const record = collection.records.find((entry) => entry.id === recordId);
-		const current = record?.values[field.id];
+		const added = addOption(collection, field.id, label);
+		if (!added.option) return;
+		const current = collection.records.find((entry) => entry.id === recordId)?.values[field.id];
 		selectedCell = { recordId, fieldId: field.id };
 		selectedRecord = recordId;
-		updateLibrary(setCellValue({ ...collection, fields }, recordId, field.id, [...(Array.isArray(current) ? current : []), option.id]));
+		updateLibrary(setCellValue(added.collection, recordId, field.id, [...(Array.isArray(current) ? current : []), added.option.id]));
 	}
 
 	function removeRelation(recordId: string, field: CollectionField): void {
@@ -558,6 +556,10 @@
 			selectField(next.fields.at(-1)?.id ?? activeField.id);
 		}
 		else if (id === 'field:delete') deleteSelectedField();
+		else if (id === 'field:add-option' && collection && activeField) {
+			const added = addOption(collection, activeField.id);
+			if (added.option) { updateLibrary(added.collection); say(`Added “${added.option.label}” to ${activeField.name}. Rename it in the panel.`); }
+		}
 		else if (id === 'collection:rename' && collection) {
 			// In HomeSuite the name is edited where it is shown, in the shell's title.
 			if (homeSuite && postHomeSuiteRenameRequest()) return;
@@ -780,6 +782,8 @@
 		publishState();
 	}
 
+	function hasOptions(field: CollectionField): boolean { return field.type === 'select' || field.type === 'multi-select'; }
+
 	function selectedFieldForView(): CollectionField | null {
 		const fieldId = selectedField || selectedCell?.fieldId;
 		return collection?.fields.find((entry) => entry.id === fieldId) ?? null;
@@ -820,7 +824,7 @@
 		const actions = rangeCount
 			? [{ commandId: 'view:hide-record', label: `Hide ${rangeCount} records` }, { commandId: 'record:delete', label: `Delete ${rangeCount} records` }]
 			: activeField && !activeField.primary
-			? [{ commandId: 'view:hide-field', label: 'Hide field' }, { commandId: 'field:delete', label: 'Delete field' }]
+			? [...(hasOptions(activeField) ? [{ commandId: 'field:add-option', label: 'Add option' }] : []), { commandId: 'view:hide-field', label: 'Hide field' }, { commandId: 'field:delete', label: 'Delete field' }]
 			: activeRecord?.sourceRef
 				? [{ commandId: 'source:open', label: 'Open source' }, { commandId: 'record:delete', label: 'Remove from collection' }]
 				: activeRecord ? [{ commandId: 'record:delete', label: 'Delete record' }] : [];
@@ -837,6 +841,7 @@
 			{ id: 'record:delete', label: rangeCount ? `Delete ${rangeCount} records` : activeRecord?.sourceRef ? 'Remove from collection' : 'Delete record', enabled: !!selectedRecord },
 			{ id: 'relation:remove', label: 'Remove reference', enabled: relationSelected() },
 			{ id: 'field:duplicate', label: 'Duplicate field', enabled: !!activeField },
+			{ id: 'field:add-option', label: 'Add option', enabled: !!activeField && hasOptions(activeField) },
 			{ id: 'field:delete', label: 'Delete field', enabled: !!activeField && !activeField.primary },
 			{ id: 'source:open', label: 'Open source', enabled: !!activeRecord?.sourceRef },
 			{ id: 'reference:add', label: 'Add Woodles reference' },

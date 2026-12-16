@@ -284,6 +284,19 @@ export function addField(collection: Collection, name: string, type: FieldType):
 	};
 }
 
+/** Adds an option to a select field; a blank label becomes the next free "Option N". */
+export function addOption(collection: Collection, fieldId: string, label = ''): { collection: Collection; option: SelectOption | null } {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	if (!target || (target.type !== 'select' && target.type !== 'multi-select')) return { collection, option: null };
+	const known = target.config?.options ?? [];
+	const taken = new Set(known.map((entry) => entry.label.trim().toLowerCase()));
+	let name = label.trim();
+	for (let n = known.length + 1; !name || taken.has(name.toLowerCase()); n += 1) name = `Option ${n}`;
+	const option: SelectOption = { id: makeId('opt'), label: name, tint: optionTint(known.length) };
+	const fields = collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: [...known, option] } } : entry);
+	return { collection: { ...collection, fields, updatedAt: now() }, option };
+}
+
 export function renameField(collection: Collection, fieldId: string, name: string): Collection {
 	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, name: name.trim() || entry.name } : entry), updatedAt: now() };
 }

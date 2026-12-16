@@ -42,3 +42,18 @@ describe('multi-select editing', () => {
 		expect(creatableLabel(options, '  ')).toBeNull();
 	});
 });
+
+describe('adding options', () => {
+	it('adds a named option, or the next free "Option N", to a select field only', async () => {
+		const { addField, addOption, createCollection } = await import('./collections');
+		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select');
+		const field = collection.fields.at(-1)!;
+		const named = addOption(collection, field.id, '  Could teach ');
+		expect(named.option?.label).toBe('Could teach');
+		collection = named.collection;
+		const blank = addOption(collection, field.id);
+		expect(blank.option?.label).toBe('Option 4');
+		expect(blank.collection.fields.at(-1)!.config?.options?.map((entry) => entry.label)).toEqual(['Option 1', 'Option 2', 'Could teach', 'Option 4']);
+		expect(addOption(collection, collection.fields[0].id).option).toBeNull();
+	});
+});
