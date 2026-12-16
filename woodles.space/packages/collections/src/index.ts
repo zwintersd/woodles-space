@@ -284,6 +284,35 @@ export function addField(collection: Collection, name: string, type: FieldType):
 	};
 }
 
+/** Adds an option to a select field; a blank label becomes the next free "Option N". */
+export function addOption(collection: Collection, fieldId: string, label = ''): { collection: Collection; option: SelectOption | null } {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	if (!target || (target.type !== 'select' && target.type !== 'multi-select')) return { collection, option: null };
+	const known = target.config?.options ?? [];
+	const taken = new Set(known.map((entry) => entry.label.trim().toLowerCase()));
+	let name = label.trim();
+	for (let n = known.length + 1; !name || taken.has(name.toLowerCase()); n += 1) name = `Option ${n}`;
+	const option: SelectOption = { id: makeId('opt'), label: name, tint: optionTint(known.length) };
+	const fields = collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: [...known, option] } } : entry);
+	return { collection: { ...collection, fields, updatedAt: now() }, option };
+}
+
+/** Takes an option off a select field and out of every record that chose it. */
+export function removeOption(collection: Collection, fieldId: string, optionId: string): { collection: Collection; cleared: number } {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	if (!target || !target.config?.options?.some((entry) => entry.id === optionId)) return { collection, cleared: 0 };
+	let cleared = 0;
+	const records = collection.records.map((record) => {
+		const value = record.values[fieldId];
+		const next = Array.isArray(value) && value.includes(optionId) ? value.filter((entry) => entry !== optionId) : value === optionId ? null : undefined;
+		if (next === undefined) return record;
+		cleared += 1;
+		return { ...record, values: { ...record.values, [fieldId]: next }, updatedAt: now() };
+	});
+	const fields = collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: (entry.config?.options ?? []).filter((item) => item.id !== optionId) } } : entry);
+	return { collection: { ...collection, fields, records, updatedAt: now() }, cleared };
+}
+
 export function renameField(collection: Collection, fieldId: string, name: string): Collection {
 	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, name: name.trim() || entry.name } : entry), updatedAt: now() };
 }

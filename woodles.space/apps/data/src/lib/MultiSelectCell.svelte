@@ -52,7 +52,9 @@
 
 	const matches = $derived(filterOptions(options, query));
 	const fresh = $derived(creatableLabel(options, query));
-	const rows = $derived(matches.length + (fresh ? 1 : 0));
+	// With nothing typed, the last row starts a new option.
+	const rows = $derived(matches.length + (fresh || !query.trim() ? 1 : 0));
+	let naming = $state(false);
 
 	function toggle(id: string): void { onchange(toggleOption(options, value, id)); }
 
@@ -61,6 +63,7 @@
 		anchor = from;
 		query = seed;
 		highlight = 0;
+		naming = false;
 		const cell = (from.closest('td') ?? from).getBoundingClientRect();
 		const panelWidth = Math.min(340, Math.max(280, cell.width));
 		const left = Math.max(8, Math.min(cell.left, window.innerWidth - panelWidth - 8));
@@ -82,7 +85,15 @@
 
 	function pick(row: number): void {
 		if (row < matches.length) toggle(matches[row].id);
-		else if (fresh) { oncreate(fresh); query = ''; highlight = 0; }
+		else if (fresh) { oncreate(fresh); query = ''; highlight = 0; naming = false; }
+		else if (naming) { oncreate(''); highlight = 0; naming = false; }
+		else startNaming();
+	}
+
+	function startNaming(): void {
+		naming = true;
+		highlight = matches.length;
+		input?.focus();
 	}
 
 	function triggerKeydown(event: KeyboardEvent): void {
@@ -121,8 +132,8 @@
 		if (event.key === 'Tab') { event.preventDefault(); close(); return; }
 		if (event.key === 'ArrowDown') { event.preventDefault(); highlight = Math.min(rows - 1, highlight + 1); return; }
 		if (event.key === 'ArrowUp') { event.preventDefault(); highlight = Math.max(0, highlight - 1); return; }
-		if (event.key === 'Enter') { event.preventDefault(); if (rows) pick(Math.min(highlight, rows - 1)); return; }
-		if (!query && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && options[Number(event.key) - 1]) {
+		if (event.key === 'Enter') { event.preventDefault(); if (naming && (fresh || !query.trim())) pick(matches.length); else if (rows) pick(Math.min(highlight, rows - 1)); return; }
+		if (!query && !naming && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && options[Number(event.key) - 1]) {
 			event.preventDefault(); toggle(options[Number(event.key) - 1].id);
 		}
 	}
@@ -183,7 +194,7 @@
 	<div class="ms-palette" role="dialog" aria-label={`Choose ${label}`} style={place} bind:this={panel} onkeydown={paletteKeydown} tabindex="-1">
 		<div class="ms-search">
 			<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8" /><path d="m10.6 10.6 3.4 3.4" /></svg>
-			<input bind:this={input} bind:value={query} oninput={() => (highlight = 0)} aria-label="Filter or create an option" placeholder="Filter, or type to create…" />
+			<input bind:this={input} bind:value={query} oninput={() => (highlight = naming ? Number.MAX_SAFE_INTEGER : 0)} aria-label="Filter or create an option" placeholder={naming ? 'Name the new option, then press ↵' : 'Filter, or type to create…'} />
 			<span class="ms-picked">{value.length} picked</span>
 		</div>
 		<div class="ms-options">
@@ -198,12 +209,17 @@
 				</button>
 			{/each}
 			{#if fresh}
-				<button class="ms-option ms-create" class:hl={highlight === matches.length} onclick={() => pick(matches.length)} onpointermove={() => (highlight = matches.length)}>
+				<button class="ms-option ms-create" class:hl={highlight >= matches.length} onclick={() => pick(matches.length)} onpointermove={() => (highlight = matches.length)}>
 					<span class="ms-box" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M6 2v8M2 6h8" /></svg></span>
 					<span class="ms-label">Create “{fresh}”</span>
 				</button>
+			{:else if !query.trim()}
+				<button class="ms-option ms-create" class:hl={highlight === matches.length} onclick={startNaming} onpointermove={() => (highlight = matches.length)}>
+					<span class="ms-box" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M6 2v8M2 6h8" /></svg></span>
+					<span class="ms-label">{naming ? 'Type a name above, or press ↵ for a blank one' : 'Add option'}</span>
+				</button>
 			{:else if !matches.length}
-				<p class="ms-empty">No options yet. Type to create one.</p>
+				<p class="ms-empty">No match.</p>
 			{/if}
 		</div>
 		<div class="ms-foot">

@@ -42,3 +42,35 @@ describe('multi-select editing', () => {
 		expect(creatableLabel(options, '  ')).toBeNull();
 	});
 });
+
+describe('adding options', () => {
+	it('adds a named option, or the next free "Option N", to a select field only', async () => {
+		const { addField, addOption, createCollection } = await import('./collections');
+		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select');
+		const field = collection.fields.at(-1)!;
+		const named = addOption(collection, field.id, '  Could teach ');
+		expect(named.option?.label).toBe('Could teach');
+		collection = named.collection;
+		const blank = addOption(collection, field.id);
+		expect(blank.option?.label).toBe('Option 4');
+		expect(blank.collection.fields.at(-1)!.config?.options?.map((entry) => entry.label)).toEqual(['Option 1', 'Option 2', 'Could teach', 'Option 4']);
+		expect(addOption(collection, collection.fields[0].id).option).toBeNull();
+	});
+});
+
+describe('removing options', () => {
+	it('drops the option and clears it from every record that chose it', async () => {
+		const { addField, addRecord, createCollection, removeOption, setCellValue } = await import('./collections');
+		let collection = addField(createCollection('Concepts'), 'Familiarity', 'multi-select');
+		const field = collection.fields.at(-1)!;
+		const [first, second] = field.config!.options!;
+		collection = addRecord(addRecord(collection));
+		collection = setCellValue(collection, collection.records[0].id, field.id, [first.id, second.id]);
+		collection = setCellValue(collection, collection.records[1].id, field.id, [second.id]);
+		const removed = removeOption(collection, field.id, first.id);
+		expect(removed.cleared).toBe(1);
+		expect(removed.collection.fields.at(-1)!.config?.options?.map((entry) => entry.id)).toEqual([second.id]);
+		expect(removed.collection.records.map((record) => record.values[field.id])).toEqual([[second.id], [second.id]]);
+		expect(removeOption(collection, field.id, 'missing').collection).toBe(collection);
+	});
+});
