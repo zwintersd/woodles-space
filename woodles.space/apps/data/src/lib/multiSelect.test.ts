@@ -148,3 +148,30 @@ describe('changing a field type', () => {
 		expect(changeFieldType(related, related.fields.at(-1)!.id, 'text').collection).toBe(related);
 	});
 });
+
+describe('number formats', () => {
+	it('shows, edits, and reads numbers in each format', async () => {
+		const { editText, formatNumber, parseNumberInput } = await import('./numberFormat');
+		expect(formatNumber(0.455, 'percent')).toBe('45.5%');
+		expect(formatNumber(1200.5, 'currency')).toBe('$1,200.50');
+		expect(formatNumber(1200.5)).toBe('1200.5');
+		expect(formatNumber(null, 'currency')).toBe('');
+		expect(editText(0.455, 'percent')).toBe('45.5%');
+		expect(parseNumberInput('45', 'percent')).toBe(0.45);
+		expect(parseNumberInput('45.5%', 'percent')).toBe(0.455);
+		expect(parseNumberInput('$1,200.50', 'currency')).toBe(1200.5);
+		expect(parseNumberInput('(30)')).toBe(-30);
+		expect(parseNumberInput('')).toBeNull();
+		expect(parseNumberInput('-')).toBeUndefined();
+		expect(parseNumberInput('1.2.3')).toBeUndefined();
+	});
+	it('stores only a format other than plain', async () => {
+		const { addField, createCollection, setNumberFormat } = await import('./collections');
+		const collection = addField(createCollection('C'), 'Cost', 'number');
+		const id = collection.fields.at(-1)!.id;
+		const currency = setNumberFormat(collection, id, 'currency');
+		expect(currency.fields.at(-1)!.config).toEqual({ format: 'currency' });
+		expect(setNumberFormat(currency, id, 'plain').fields.at(-1)!.config).toBeUndefined();
+		expect(setNumberFormat(collection, collection.fields[0].id, 'percent')).toBe(collection);
+	});
+});

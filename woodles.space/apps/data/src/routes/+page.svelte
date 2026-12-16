@@ -9,6 +9,8 @@
 	import FieldDialog from '$lib/FieldDialog.svelte';
 	import FindBar from '$lib/FindBar.svelte';
 	import OptionCell from '$lib/OptionCell.svelte';
+	import NumberCell from '$lib/NumberCell.svelte';
+	import { NUMBER_FORMATS, type NumberFormat } from '$lib/numberFormat';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
@@ -21,7 +23,7 @@
 	import { changeFieldType, clearCells, CONVERTIBLE_TYPES, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		isCollection, loadCollections, mirrorStack, setNumberFormat, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
 		type Collection, type CollectionField, type FieldType, type FieldValue
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
@@ -203,6 +205,8 @@
 	const hiddenFieldCount = $derived(orderedFields.length - visibleFields.length);
 	/** Each visible record with its place in the whole Collection, which its row number shows. */
 	const visibleRecords = $derived(collection?.records.map((record, index) => ({ record, number: index + 1 })).filter(({ record }) => !hiddenRecordIds.has(record.id)) ?? []);
+	const hiddenFieldList = $derived(orderedFields.filter((entry) => hiddenFieldIds.has(entry.id)).map((entry) => ({ id: entry.id, label: entry.name })));
+	const hiddenRecordList = $derived((collection?.records ?? []).filter((record) => hiddenRecordIds.has(record.id)).map((record) => ({ id: record.id, label: primaryLabel(record) })));
 	const hiddenRecordCount = $derived((collection?.records.length ?? 0) - visibleRecords.length);
 	const frozenRecords = $derived(visibleRecords.filter(({ number }) => number <= (collection?.views.table.frozenRows ?? 0)));
 	const scrollingRecords = $derived(visibleRecords.slice(frozenRecords.length));
@@ -618,6 +622,8 @@
 		else if (id === 'view:hide-field' && fieldId) next = setHidden(collection, 'columns', fieldId, true);
 		else if (id === 'view:show-records') next = showAllHidden(collection, 'rows');
 		else if (id === 'view:show-fields') next = showAllHidden(collection, 'columns');
+		else if (id.startsWith('view:show-field:')) next = setHidden(collection, 'columns', id.slice('view:show-field:'.length), false);
+		else if (id.startsWith('view:show-record:')) next = setHidden(collection, 'rows', id.slice('view:show-record:'.length), false);
 		if (next === collection) return;
 		if (id === 'view:hide-record') { selectedRecord = ''; selectedCell = null; rangeRecords = []; }
 		if (id === 'view:hide-field') { selectedField = ''; selectedCell = null; }
@@ -787,6 +793,11 @@
 
 	function inspectorChange(controlId: string, value: string): void {
 		if (!collection || !activeField) return;
+		if (controlId === 'field:format') {
+			updateLibrary(setNumberFormat(collection, activeField.id, value as NumberFormat));
+			publishState();
+			return;
+		}
 		if (controlId === 'field:type') {
 			const from = activeField;
 			const changed = changeFieldType(collection, from.id, value as FieldType);
@@ -852,6 +863,7 @@
 			? [
 				{ id: 'field:name', label: 'Field name', value: activeField.name },
 				typeControl(activeField),
+				...(activeField.type === 'number' && !activeField.sourceKey ? [{ id: 'field:format', label: 'Show numbers as', value: activeField.config?.format ?? 'plain', kind: 'select' as const, options: NUMBER_FORMATS.map((entry) => ({ value: entry.value, label: entry.label })) }] : []),
 				...(activeField.config?.options ?? []).map((option, index, all) => ({
 					id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label,
 					swatch: optionSwatch(option.tint, index).solid,
@@ -1197,12 +1209,12 @@
 						<a class="url-open" href={value} target="_blank" rel="noreferrer" aria-label={`Open ${value}`} onclick={(event) => event.stopPropagation()}>↗</a>
 					{/if}
 				{:else if field.type === 'number'}
-					<input
-						type="number"
-						aria-label={cellLabel(field, record)}
-						value={typeof value === 'number' ? value : ''}
+					<NumberCell
+						value={typeof value === 'number' ? value : null}
+						format={field.config?.format}
+						label={cellLabel(field, record)}
+						onchange={(next) => setNumber(record.id, field, next)}
 						onfocus={() => selectCell(record.id, field.id)}
-						oninput={(event) => { const n = event.currentTarget.valueAsNumber; setNumber(record.id, field, Number.isFinite(n) ? n : null); }}
 						{onkeydown}
 					/>
 				{:else if field.type === 'checkbox'}
@@ -1262,7 +1274,7 @@
 	<main class="missing"><span>Collection unavailable</span><h1>This Collection is not on this device.</h1><a href="/homesuite">Back to HomeSuite</a></main>
 {:else}
 	<main class="data-surface">
-		<TableToolbar {collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldCount} hiddenRecords={hiddenRecordCount} onCommand={command} onImport={importFile} />
+		<TableToolbar {collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldList} hiddenRecords={hiddenRecordList} onCommand={command} onImport={importFile} />
 		{#if saveIssue}<div class="save-issue" role="status">{saveIssue}</div>{/if}
 		{#if notice}<div class="save-issue notice" role="status">{notice}</div>{/if}
 		{#if findOpen}

@@ -20,6 +20,13 @@ so it's not easy to forget.
 
 ## 2026-12-16
 
+- **number formats, and hidden things one at a time** — a number field's
+  panel has **show numbers as**: plain, percent (45%), or currency
+  ($1,200.50). cells show the format and switch to the bare number while
+  you edit; "45" in a percent field means 45%, and something that isn't a
+  number yet ("-") is underlined instead of wiping the cell. the
+  **hidden fields** and **hidden records** buttons in `/data` open a list,
+  so you can bring back one at a time (or all).
 - **fields you can rearrange after the fact** — in the field panel, a
   field's type is now a menu: switching carries each value across the way
   pasting would ("3" becomes 3, "a, b" two options), says how many couldn't

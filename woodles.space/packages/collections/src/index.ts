@@ -336,6 +336,17 @@ export function cycleOptionTint(collection: Collection, fieldId: string, optionI
 	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, config: { ...entry.config, options: options.map((item) => item.id === optionId ? { ...item, tint } : item) } } : entry), updatedAt: now() };
 }
 
+/** Sets how a number field shows its values; plain is the default and is not stored. */
+export function setNumberFormat(collection: Collection, fieldId: string, format: 'plain' | 'percent' | 'currency'): Collection {
+	const target = collection.fields.find((entry) => entry.id === fieldId);
+	if (!target || target.type !== 'number' || (target.config?.format ?? 'plain') === format) return collection;
+	const { format: _, ...rest } = target.config ?? {};
+	const config = format === 'plain' ? rest : { ...rest, format };
+	const next: CollectionField = { ...target, config };
+	if (!Object.keys(config).length) delete next.config;
+	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? next : entry), updatedAt: now() };
+}
+
 export function renameField(collection: Collection, fieldId: string, name: string): Collection {
 	return { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? { ...entry, name: name.trim() || entry.name } : entry), updatedAt: now() };
 }

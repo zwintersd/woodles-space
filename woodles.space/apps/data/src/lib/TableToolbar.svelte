@@ -13,11 +13,31 @@
 		collection: Collection;
 		sourceStatus: string;
 		syncBusy: boolean;
-		hiddenFields: number;
-		hiddenRecords: number;
+		/** What is hidden, in table order, so each can be shown on its own. */
+		hiddenFields: { id: string; label: string }[];
+		hiddenRecords: { id: string; label: string }[];
 		onCommand: (id: string) => void;
 		onImport: (file: File | undefined) => void;
 	} = $props();
+
+	let menu = $state<'fields' | 'records' | null>(null);
+
+	function show(command: string): void {
+		// The menu stays open while there is more to show, so several can come back in a row. Counted before the command, which shrinks the list.
+		const left = (menu === 'fields' ? hiddenFields : hiddenRecords).length - 1;
+		onCommand(command);
+		if (left <= 0 || command === 'view:show-fields' || command === 'view:show-records') menu = null;
+	}
+
+	$effect(() => {
+		if (!menu) return;
+		const open = () => document.querySelector<HTMLElement>(`.hidden-menu[data-menu="${menu}"]`);
+		const outside = (event: PointerEvent) => { if (!(event.target instanceof Node && open()?.contains(event.target))) menu = null; };
+		const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { open()?.querySelector<HTMLElement>('[aria-expanded]')?.focus(); menu = null; } };
+		window.addEventListener('pointerdown', outside, true);
+		window.addEventListener('keydown', escape);
+		return () => { window.removeEventListener('pointerdown', outside, true); window.removeEventListener('keydown', escape); };
+	});
 
 	const connected = $derived(!!collection.sources?.length);
 	const status = $derived(
@@ -33,12 +53,23 @@
 		{#if connected}<small class="source-status" role="status">{status}</small>{/if}
 	</div>
 	<div class="table-tools">
-		{#if hiddenRecords}
-			<button class="show-hidden" onclick={() => onCommand('view:show-records')} title="Show every hidden record">{hiddenRecords} hidden {hiddenRecords === 1 ? 'record' : 'records'}</button>
-		{/if}
-		{#if hiddenFields}
-			<button class="show-hidden" onclick={() => onCommand('view:show-fields')} title="Show every hidden field">{hiddenFields} hidden {hiddenFields === 1 ? 'field' : 'fields'}</button>
-		{/if}
+		{#each [{ kind: 'records' as const, items: hiddenRecords, one: 'record', many: 'records', each: 'view:show-record:', all: 'view:show-records' }, { kind: 'fields' as const, items: hiddenFields, one: 'field', many: 'fields', each: 'view:show-field:', all: 'view:show-fields' }] as group (group.kind)}
+			{#if group.items.length}
+				<div class="hidden-menu" data-menu={group.kind}>
+					<button class="show-hidden" aria-haspopup="true" aria-expanded={menu === group.kind} onclick={() => (menu = menu === group.kind ? null : group.kind)} title={`Choose hidden ${group.many} to show`}>
+						{group.items.length} hidden {group.items.length === 1 ? group.one : group.many} ▾
+					</button>
+					{#if menu === group.kind}
+						<div class="hidden-list" role="group" aria-label={`Hidden ${group.many}`}>
+							{#each group.items as item (item.id)}
+								<button onclick={() => show(group.each + item.id)}><span>{item.label || 'Untitled'}</span><small>Show</small></button>
+							{/each}
+							{#if group.items.length > 1}<button class="show-all" onclick={() => show(group.all)}>Show all {group.items.length}</button>{/if}
+						</div>
+					{/if}
+				</div>
+			{/if}
+		{/each}
 		{#if connected}
 			<button onclick={() => onCommand('source:sync')} disabled={syncBusy} title="Refresh records from their source apps">
 				{syncBusy ? '↻ Refreshing' : '↻ Refresh sources'}
