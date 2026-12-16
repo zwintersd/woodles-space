@@ -18,6 +18,17 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-16
+
+- **multi-select, with punch** — multi-select cells in `/data` drop the
+  grey browser list for colored chips: each option has its own swatch and
+  shape, overflow folds into a dark +N, and options you made before keep a
+  matching color. click a cell (or press enter, or start typing) for a
+  quick-pick palette: filter, 1–9 to toggle, type a new word to create an
+  option. a focused cell takes 1–9 directly, and delete clears it. a field
+  with five or fewer options that fit the column becomes a rail of
+  one-click toggles instead; widen the column to get it.
+
 ## 2026-12-15
 
 - **shorter notices across the site** — empty states, hints, and errors

@@ -1,4 +1,4 @@
-import { addField, createRecord, type Collection, type CollectionField, type FieldType, type FieldValue, type SelectOption } from './collections';
+import { addField, createRecord, optionTint, type Collection, type CollectionField, type FieldType, type FieldValue, type SelectOption } from './collections';
 
 /**
  * Turns what a spreadsheet puts on the clipboard into rows and columns of
@@ -23,7 +23,6 @@ export type PastedGrid = PastedCell[][];
 
 export const MAX_PASTE_COLUMNS = 100;
 const EMPTY: PastedCell = { text: '', kind: 'empty', value: null };
-const TINTS = ['#e8dff0', '#f5e5d9', '#e0ece5', '#e5eafa', '#f4ebc9'];
 
 // ── reading the clipboard ──
 
@@ -211,7 +210,7 @@ function optionIdFor(field: CollectionField, label: string, added: Map<string, S
 	const wanted = label.trim().toLowerCase();
 	const found = known.find((option) => option.id === label || option.label.trim().toLowerCase() === wanted);
 	if (found) return found.id;
-	const option: SelectOption = { id: `opt-${crypto.randomUUID()}`, label: label.trim(), tint: TINTS[known.length % TINTS.length] };
+	const option: SelectOption = { id: `opt-${crypto.randomUUID()}`, label: label.trim(), tint: optionTint(known.length) };
 	added.set(field.id, [...(added.get(field.id) ?? []), option]);
 	return option.id;
 }

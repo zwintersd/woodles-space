@@ -8,6 +8,7 @@
 	import { boardLibrary } from '../../../whiteboard/src/lib/library';
 	import FieldDialog from '$lib/FieldDialog.svelte';
 	import FindBar from '$lib/FindBar.svelte';
+	import MultiSelectCell from '$lib/MultiSelectCell.svelte';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
@@ -20,7 +21,7 @@
 	import { clearCells, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
 		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		isCollection, loadCollections, mirrorStack, optionTint, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
 		type Collection, type CollectionField, type FieldType, type FieldValue
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
@@ -312,6 +313,19 @@
 		selectedCell = { recordId, fieldId: field.id };
 		selectedRecord = recordId;
 		updateLibrary(setCellValue(collection, recordId, field.id, value));
+	}
+
+	/** A label typed in the option picker becomes a new option, chosen in the same step so one undo takes both back. */
+	function createOption(recordId: string, field: CollectionField, label: string): void {
+		if (!collection) return;
+		const known = field.config?.options ?? [];
+		const option = { id: `opt-${crypto.randomUUID()}`, label, tint: optionTint(known.length) };
+		const fields = collection.fields.map((entry) => entry.id === field.id ? { ...entry, config: { ...entry.config, options: [...known, option] } } : entry);
+		const record = collection.records.find((entry) => entry.id === recordId);
+		const current = record?.values[field.id];
+		selectedCell = { recordId, fieldId: field.id };
+		selectedRecord = recordId;
+		updateLibrary(setCellValue({ ...collection, fields }, recordId, field.id, [...(Array.isArray(current) ? current : []), option.id]));
 	}
 
 	function removeRelation(recordId: string, field: CollectionField): void {
@@ -1155,14 +1169,16 @@
 						{#each field.config?.options ?? [] as option}<option value={option.id}>{option.label}</option>{/each}
 					</select>
 				{:else if field.type === 'multi-select'}
-					<select
-						multiple
-						aria-label={cellLabel(field, record)}
+					<MultiSelectCell
+						options={field.config?.options ?? []}
 						value={Array.isArray(value) ? value : []}
-						onchange={(event) => mutateCell(record.id, field, Array.from(event.currentTarget.selectedOptions).map((option) => option.value))}
-					>
-						{#each field.config?.options ?? [] as option}<option value={option.id}>{option.label}</option>{/each}
-					</select>
+						width={collection?.views.table.columnWidths[field.id] ?? 160}
+						label={cellLabel(field, record)}
+						onchange={(ids) => mutateCell(record.id, field, ids)}
+						oncreate={(label) => createOption(record.id, field, label)}
+						onfocus={() => selectCell(record.id, field.id)}
+						{onkeydown}
+					/>
 				{:else if field.type === 'relation'}
 					<div class="relation-wrap">
 						<button class="relation-cell" aria-label={`Set ${field.name} relation`} onclick={(event) => { event.stopPropagation(); openRelationPicker(record.id, field.id); }}>
