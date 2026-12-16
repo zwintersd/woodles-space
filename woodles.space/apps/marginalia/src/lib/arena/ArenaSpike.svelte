@@ -287,7 +287,7 @@
 		ctx.font = '13px var(--font-ui)';
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		ctx.fillText(`wave ${state.wave} cleared — wave ${state.wave + 1} in ${Math.ceil(state.intermissionTimer)}…`, ARENA_W / 2, 31);
+		ctx.fillText(`wave ${state.wave} cleared · wave ${state.wave + 1} in ${Math.ceil(state.intermissionTimer)}…`, ARENA_W / 2, 31);
 		ctx.restore();
 	}
 
@@ -312,8 +312,8 @@
 	}
 
 	function subtitleFor(phase: string): string {
-		if (phase === 'over') return `wave ${state.wave + 1} · ${state.kills} kills — click or press space to try again`;
-		if (phase === 'cleared') return `${state.kills} kills across ${WAVES.length} waves — click or press space to run it again`;
+		if (phase === 'over') return `wave ${state.wave + 1} · ${state.kills} kills · click or press space to try again`;
+		if (phase === 'cleared') return `${state.kills} kills across ${WAVES.length} waves · click or press space to run it again`;
 		return 'WASD move · mouse aim · click / space attack · shift dash';
 	}
 

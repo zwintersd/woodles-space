@@ -475,7 +475,7 @@
        nothing below runs — catch the script-load error and explain. */
     window.addEventListener('error', (e) => {
       if (e.target && e.target.tagName === 'SCRIPT' && !document.body.classList.contains('ready')) {
-        fallback('the room’s libraries could not load — check your connection, then refresh.');
+        fallback('the room’s libraries could not load. check your connection, then refresh.');
       }
     }, true);
   </script>

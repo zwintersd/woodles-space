@@ -71,7 +71,7 @@
 			{#if !bestiary.ready}
 				&nbsp;
 			{:else if bestiary.total === 0}
-				no creatures yet — the margins are quiet
+				no creatures yet
 			{:else}
 				{bestiary.total} discovered
 				<span class="dot">·</span>

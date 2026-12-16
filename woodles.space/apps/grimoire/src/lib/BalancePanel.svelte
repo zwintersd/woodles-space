@@ -185,7 +185,7 @@
 				{#if baseline}
 					Deltas are against World 1's shipped numbers over the same run.
 				{:else}
-					These <em>are</em> World 1's shipped numbers — edit something to get a comparison.
+					These <em>are</em> World 1's shipped numbers. Edit one to compare.
 				{/if}
 				{#if stale}
 					<span class="stale-flag">Tuning has changed since this run.</span>

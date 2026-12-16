@@ -85,7 +85,7 @@
 		</div>
 	</form>
 
-	<p class="obl-hint">add as many as you like, or none — you can always come back.</p>
+	<p class="obl-hint">add as many as you like, or none.</p>
 </StepShell>
 
 <style>

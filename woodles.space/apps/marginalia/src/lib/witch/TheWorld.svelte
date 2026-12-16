@@ -247,7 +247,7 @@
 	{#if book.life.length === 0}
 		<p class="empty">
 			the world is still rock and salt water and waiting. go back to the web and
-			write a condition — life emerges from what you allow.
+			write a condition.
 		</p>
 	{:else}
 		{#each categories as cat (cat.id)}

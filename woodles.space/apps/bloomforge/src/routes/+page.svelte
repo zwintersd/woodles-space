@@ -97,7 +97,7 @@
 		// scatter so repeated adds don't stack into one card.
 		const at = { x: 140 + Math.random() * 320, y: 120 + Math.random() * 240 };
 		const id = studio.create(kind, at);
-		say(id ? `Added ${kind}` : `A ${kind} needs a currency first — add one of those.`);
+		say(id ? `Added ${kind}` : `Add a currency first. A ${kind} needs one.`);
 		projects = listProjects();
 	}
 

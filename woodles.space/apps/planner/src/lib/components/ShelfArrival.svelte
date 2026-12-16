@@ -102,8 +102,7 @@
 
 		{#if cold}
 			<p class="arr-cold">
-				This one isn't on the shelf any more — archived, or not synced to this device yet. What's
-				above still stands.
+				This one isn't on the shelf any more.
 			</p>
 		{/if}
 	</div>

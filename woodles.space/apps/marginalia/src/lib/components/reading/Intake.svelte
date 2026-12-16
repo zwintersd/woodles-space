@@ -133,12 +133,11 @@
 
 <label class="paste-label">
 	<span
-		>paste a text, open a pdf, or open an epub. once you begin you can keep editing — the room is
-		a working desk, not a glass case.</span
+		>paste a text, open a pdf, or open an epub. once you begin you can keep editing.</span
 	>
 	<textarea
 		bind:value={pasteText}
-		placeholder="paste here — anything you want to read."
+		placeholder="paste here"
 		rows="10"
 		disabled={anyLoading}
 	></textarea>

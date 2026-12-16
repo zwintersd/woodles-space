@@ -135,7 +135,7 @@
 						>×</button>
 					</div>
 				{:else}
-					<p class="drafts-empty">nothing here by that name — yet</p>
+					<p class="drafts-empty">nothing here by that name</p>
 				{/each}
 			</div>
 		</div>

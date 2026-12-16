@@ -322,8 +322,8 @@
 					</div>
 					<p class="preview-note">
 						{section === 'look'
-							? 'dress the card — every change shows here'
-							: 'a living likeness — it changes as you work'}
+							? 'dress the card'
+							: 'a living likeness'}
 					</p>
 					<div class="export-row">
 						<button class="exp" onclick={saveCard} disabled={!!exporting}>

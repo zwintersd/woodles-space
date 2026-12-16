@@ -615,7 +615,7 @@ test('artifact context exposes Write’s existing prose snapshot handoff', async
 	await draft.getByRole('textbox', { name: 'foreground content' }).fill('A thought for the canvas.');
 	await page.getByRole('button', { name: 'Actions for document', exact: true }).click();
 	await page.getByRole('menuitem', { name: /Send prose to board Inbox/ }).click();
-	await expect(draft.locator('.handoff-notice')).toContainText('waiting in the Inbox');
+	await expect(draft.locator('.handoff-notice')).toContainText('sent to the whiteboard Inbox');
 	const queue = await page.evaluate(() => JSON.parse(localStorage.getItem('woodles.handoff.whiteboard.v1')!));
 	expect(JSON.stringify(queue)).toContain('A thought for the canvas.');
 });

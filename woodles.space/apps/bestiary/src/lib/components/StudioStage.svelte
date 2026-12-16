@@ -189,7 +189,7 @@
 	{#if studio.isEmpty}
 		<div class="stage-empty">
 			<span class="ee-glyph">⬓</span>
-			<span class="ee-text">an empty canvas — add a backdrop, a creature, some trees</span>
+			<span class="ee-text">add a backdrop, a creature, some trees</span>
 		</div>
 	{/if}
 

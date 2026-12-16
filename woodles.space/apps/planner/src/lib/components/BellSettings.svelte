@@ -64,7 +64,7 @@
 		const result = await store.previewMark(mark);
 		const voice = markSound(sounds, mark).voice;
 		if (result === 'scheduled') { previewing = mark; await say(voice === 'silent' ? 'playing the hour count' : `playing ${voiceName(voice).toLowerCase()}`); }
-		else if (result === 'locked') await say('the browser is still holding sound — tap the page once, then try again');
+		else if (result === 'locked') await say('tap the page once, then try again');
 		else if (result === 'silent') await say(`${markInfo(mark).name} is silent`);
 	}
 

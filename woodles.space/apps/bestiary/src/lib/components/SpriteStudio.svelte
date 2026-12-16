@@ -53,7 +53,7 @@
 			]);
 			onsave(comp, dataUrl, isolatedDataUrl);
 		} catch {
-			saveError = 'could not render the art — try removing a layer';
+			saveError = 'could not render the art. try removing a layer.';
 			saving = false;
 		}
 	}
@@ -149,7 +149,7 @@
 			<div class="panel">
 				<h3 class="panel-h">layers <span class="count">{studio.layers.length}</span></h3>
 				{#if studio.layers.length === 0}
-					<p class="empty-note">nothing yet — start from a scene or a backdrop.</p>
+					<p class="empty-note">start from a scene or a backdrop.</p>
 				{:else}
 					<ul class="layer-list">
 						{#each studio.layersTopFirst as layer (layer.id)}

@@ -212,7 +212,7 @@
 	aria-label="layer controls"
 >
 	{#if !layer}
-		<p class="none">select a layer to shape it — drag it on the stage, or tune it here.</p>
+		<p class="none">select a layer to shape it.</p>
 	{:else}
 		<header class="ctl-head">
 			<span class="ctl-kind">{layer.kind === 'image' ? '▣ image' : '▦ backdrop'}</span>
@@ -258,7 +258,7 @@
 							<button type="button" class="toggle" onclick={resetRecipe}>reset</button>
 						{/if}
 					</div>
-					<p class="sub-note">recolour the effect itself — every stop is yours</p>
+					<p class="sub-note">recolour the effect itself</p>
 					<div class="ramp" style="background:linear-gradient(90deg,{layer.recipe.colors.join(',')})"></div>
 					<div class="wells">
 						{#each layer.recipe.colors as c, i (i)}
@@ -285,7 +285,7 @@
 					</button>
 				</div>
 				{#if layer.tint}
-					<p class="sub-note">recolour the whole layer — give the fx any colour you like</p>
+					<p class="sub-note">recolour the whole layer</p>
 					<div class="tint-swatches">
 						{#each TINT_SWATCHES as c (c)}
 							<button
@@ -323,7 +323,7 @@
 					</button>
 				</div>
 				{#if layer.outline}
-					<p class="sub-note">traced from the png's edges — best on cut-out art</p>
+					<p class="sub-note">traced from the png's edges. best on cut-out art.</p>
 					{@render range('thickness', layer.outline.width, 0, MAX_OUTLINE, 0.002, pct(layer.outline.width / MAX_OUTLINE), (n) =>
 						setOutline({ width: n })
 					)}

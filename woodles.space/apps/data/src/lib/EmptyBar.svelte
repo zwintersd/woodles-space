@@ -16,7 +16,7 @@
 	} = $props();
 
 	const plural = (count: number, word: string) => `${count} empty ${word}${count === 1 ? '' : 's'}`;
-	const summary = $derived(!rows && !fields ? 'Nothing empty here — every row and field holds something.' : [rows ? plural(rows, 'row') : '', fields ? plural(fields, 'field') : ''].filter(Boolean).join(' · '));
+	const summary = $derived(!rows && !fields ? 'Nothing empty here.' : [rows ? plural(rows, 'row') : '', fields ? plural(fields, 'field') : ''].filter(Boolean).join(' · '));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

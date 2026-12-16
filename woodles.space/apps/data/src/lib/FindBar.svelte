@@ -84,7 +84,7 @@
 	</div>
 	{#if confirming}
 		<div class="find-confirm" role="alertdialog" aria-label="Confirm delete">
-			<p>Delete “{query}” — {plural(occurrences, 'match')} in {plural(cells, 'cell')}. Undo restores it.</p>
+			<p>Delete {plural(occurrences, 'match')} of “{query}” in {plural(cells, 'cell')}? Undo restores it.</p>
 			<ul>
 				{#each tally as entry (entry.fieldId)}<li><strong>{entry.name}</strong> {plural(entry.cells, 'cell')} · {plural(entry.occurrences, 'match')}</li>{/each}
 			</ul>

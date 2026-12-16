@@ -1596,7 +1596,7 @@
       color.hex = hslToHex(hsl.h + hueDrift, hsl.s + saturationDrift, hsl.l + lightnessDrift);
       persistMixerDraft();
       renderMixer();
-      showMixerFeedback('a little drift — undo if it was better before');
+      showMixerFeedback('a little drift');
     }
 
     function undoMixerDrift() {
@@ -1659,7 +1659,7 @@
         copied = document.execCommand('copy');
         fallback.remove();
       }
-      showMixerFeedback(copied ? message : 'copy unavailable — select the values by hand');
+      showMixerFeedback(copied ? message : 'copy unavailable. select the values by hand.');
     }
 
     const loadedMixerDraft = loadMixerDraft();

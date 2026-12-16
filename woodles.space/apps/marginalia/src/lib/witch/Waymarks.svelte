@@ -54,9 +54,9 @@
 	const canAfford = $derived(book.insight >= cost);
 
 	function reasonLine(): string {
-		if (capReached) return `the chart is full — ${MAX_CUSTOM_SPAWN_POINTS} marks is all it holds.`;
+		if (capReached) return `the chart is full. it holds ${MAX_CUSTOM_SPAWN_POINTS} marks.`;
 		if (locked) return 'the shallows need to open before she can mark the shore or sky.';
-		if (!canAfford) return `not enough insight — needs ${fmt(cost)}.`;
+		if (!canAfford) return `needs ${fmt(cost)} insight.`;
 		return '';
 	}
 

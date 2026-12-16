@@ -10,7 +10,7 @@
 	{#if isEmpty}
 		<div class="empty-guide">
 			<p>Start with one thing that keeps orbiting.</p>
-			<span>Books, games, shows, articles — anything you want a soft place to keep noticing.</span>
+			<span>Books, games, shows, articles.</span>
 		</div>
 	{/if}
 
