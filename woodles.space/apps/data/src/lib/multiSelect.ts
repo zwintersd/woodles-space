@@ -53,3 +53,13 @@ export function creatableLabel(options: readonly SelectOption[], query: string):
 	if (!label) return null;
 	return options.some((option) => option.label.trim().toLowerCase() === label.toLowerCase()) ? null : label;
 }
+
+/** Each option's mark, so options differ by shape as well as color. */
+export const OPTION_SHAPES: Record<OptionShape, string> = {
+	circle: 'M6 1.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z',
+	triangle: 'M6 1.5 10.8 10H1.2z',
+	square: 'M1.8 1.8h8.4v8.4H1.8z',
+	diamond: 'M6 .8 11.2 6 6 11.2.8 6z',
+	star: 'M6 .8l1.6 3.4 3.7.4-2.8 2.5.8 3.7L6 9 2.7 10.8l.8-3.7L.7 4.6l3.7-.4z',
+	hex: 'M3.2 1.2h5.6L11.4 6 8.8 10.8H3.2L.6 6z'
+};

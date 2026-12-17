@@ -18,8 +18,65 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-17
+
+- **collections on their own get the inspector and menus** — opened at
+  `/data` without HomeSuite, a collection now has the same inspector
+  (☷ inspector in its toolbar) and the same right-click and ⋯ menus, so
+  fields can be renamed, retyped, hidden or deleted and options edited
+  there too. it starts open on a wide screen and remembers if you close
+  it. a menu no longer closes when a side panel scrolls beside it.
+
+- **move records, and open one to read it whole** — in `/data`, drag a
+  record by its row number to put it somewhere else (selected rows move
+  together), or press ⌥↑ / ⌥↓. a record's menu can also insert a new one
+  right above or below. dropped into another group, a record takes that
+  group's value. while a sort is on, records stay where the sort puts
+  them. **open record** (the ⤢ in its name, ⇧↵ in any cell, or its menu)
+  shows every field, hidden ones too, with room for long text; ⌘↑ / ⌘↓
+  steps to the next record in the same field. text with line breaks
+  shows ⏎ in the table and opens on enter.
+
 ## 2026-12-16
 
+- **group records in collections** — the new **group** button in `/data`
+  (or right-click a field → group by this field) gathers records under
+  each value: options in their set order with their chips, checked / not
+  checked, blanks last. fold a group shut and it stays shut; its ＋ adds a
+  record already set to that group's value. sorting still applies inside
+  each group, and a record you're editing doesn't jump groups until you
+  leave it. new records now put the cursor straight in their name.
+
+- **sort and filter in collections** — `/data` tables have **sort** and
+  **filter** buttons. sort by up to three fields (options sort in their
+  set order, blanks last); filters stack with "and" and fit the field —
+  contains, is / is not, has, > and <, is before, is empty. a row you're editing
+  holds its place until you leave it, frozen rows stay pinned, and the
+  header shows ↑ ↓ ⚲ marks. right-click a field to sort or filter by it.
+  both are saved with the view.
+
+- **number formats, and hidden things one at a time** — a number field's
+  panel has **show numbers as**: plain, percent (45%), or currency
+  ($1,200.50). cells show the format and switch to the bare number while
+  you edit; "45" in a percent field means 45%, and something that isn't a
+  number yet ("-") is underlined instead of wiping the cell. the
+  **hidden fields** and **hidden records** buttons in `/data` open a list,
+  so you can bring back one at a time (or all).
+- **fields you can rearrange after the fact** — in the field panel, a
+  field's type is now a menu: switching carries each value across the way
+  pasting would ("3" becomes 3, "a, b" two options), says how many couldn't
+  make it, and one undo puts it back (the Primary, synced columns, and
+  Relations stay as they are). each select option shows its color, with
+  buttons to change the color and move it up or down — its place is its
+  1–9 key. new select fields start with the options you type in the add
+  field dialog instead of "Option 1" and "Option 2".
+- **select fields catch up, and keys behave in every cell** — single-select
+  cells in `/data` get the same colored chip, quick-pick palette (picking
+  closes it), number keys, and toggle rail as multi-select. left and right
+  arrows now move out of number, date, checkbox, select, and relation
+  cells instead of sticking; in text they still walk the caret first.
+  delete or backspace on a checkbox or relation cell clears that cell
+  rather than deleting the whole record.
 - **multi-select, with punch** — multi-select cells in `/data` drop the
   grey browser list for colored chips: each option has its own swatch and
   shape, overflow folds into a dark +N, and options you made before keep a

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { OptionShape, SelectOption } from './collections';
-	import { chipStyle, chipsThatFit, creatableLabel, filterOptions, railFits, toggleOption } from './multiSelect';
+	import { chipStyle, OPTION_SHAPES as SHAPES, chipsThatFit, creatableLabel, filterOptions, railFits, toggleOption } from './multiSelect';
 
 	let {
 		options,
@@ -11,7 +11,8 @@
 		onchange,
 		oncreate,
 		onfocus,
-		onkeydown
+		onkeydown,
+		single = false
 	}: {
 		options: SelectOption[];
 		value: string[];
@@ -24,16 +25,10 @@
 		onfocus: () => void;
 		/** The table's own keys: moving between cells. */
 		onkeydown: (event: KeyboardEvent) => void;
+		/** A select field: choosing an option replaces the one before, and the palette closes. */
+		single?: boolean;
 	} = $props();
 
-	const SHAPES: Record<OptionShape, string> = {
-		circle: 'M6 1.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z',
-		triangle: 'M6 1.5 10.8 10H1.2z',
-		square: 'M1.8 1.8h8.4v8.4H1.8z',
-		diamond: 'M6 .8 11.2 6 6 11.2.8 6z',
-		star: 'M6 .8l1.6 3.4 3.7.4-2.8 2.5.8 3.7L6 9 2.7 10.8l.8-3.7L.7 4.6l3.7-.4z',
-		hex: 'M3.2 1.2h5.6L11.4 6 8.8 10.8H3.2L.6 6z'
-	};
 	// The rail keeps room for its + button.
 	const PLUS = 30;
 
@@ -56,7 +51,11 @@
 	const rows = $derived(matches.length + (fresh || !query.trim() ? 1 : 0));
 	let naming = $state(false);
 
-	function toggle(id: string): void { onchange(toggleOption(options, value, id)); }
+	function toggle(id: string): void {
+		if (!single) { onchange(toggleOption(options, value, id)); return; }
+		onchange(value.includes(id) ? [] : [id]);
+		close();
+	}
 
 	async function openPalette(from: HTMLElement, seed = ''): Promise<void> {
 		onfocus();
@@ -85,8 +84,8 @@
 
 	function pick(row: number): void {
 		if (row < matches.length) toggle(matches[row].id);
-		else if (fresh) { oncreate(fresh); query = ''; highlight = 0; naming = false; }
-		else if (naming) { oncreate(''); highlight = 0; naming = false; }
+		else if (fresh) { oncreate(fresh); query = ''; highlight = 0; naming = false; if (single) close(); }
+		else if (naming) { oncreate(''); highlight = 0; naming = false; if (single) close(); }
 		else startNaming();
 	}
 
@@ -101,7 +100,7 @@
 		if (plain && (event.key === 'Enter' || event.key === ' ' || (event.key === 'ArrowDown' && event.altKey))) {
 			event.preventDefault(); openPalette(event.currentTarget as HTMLElement); return;
 		}
-		// A digit toggles that option without opening anything.
+		// A digit toggles (or, in a select, chooses) that option without opening anything.
 		if (plain && /^[1-9]$/.test(event.key) && options[Number(event.key) - 1]) {
 			event.preventDefault(); toggle(options[Number(event.key) - 1].id); return;
 		}
@@ -195,14 +194,14 @@
 		<div class="ms-search">
 			<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8" /><path d="m10.6 10.6 3.4 3.4" /></svg>
 			<input bind:this={input} bind:value={query} oninput={() => (highlight = naming ? Number.MAX_SAFE_INTEGER : 0)} aria-label="Filter or create an option" placeholder={naming ? 'Name the new option, then press ↵' : 'Filter, or type to create…'} />
-			<span class="ms-picked">{value.length} picked</span>
+			<span class="ms-picked">{single ? (chosen.length ? '1 chosen' : 'none') : `${chosen.length} picked`}</span>
 		</div>
 		<div class="ms-options">
 			{#each matches as option, row (option.id)}
 				{@const chip = styled[options.indexOf(option)]}
 				{@const on = value.includes(option.id)}
 				<button class="ms-option" class:on class:hl={row === highlight} style={chip.style} aria-pressed={on} onclick={() => toggle(option.id)} onpointermove={() => (highlight = row)}>
-					<span class="ms-box" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7 9.5 3.5" /></svg></span>
+					<span class="ms-box" class:ms-radio={single} aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7 9.5 3.5" /></svg></span>
 					{@render mark(chip.shape)}
 					<span class="ms-label">{option.label}</span>
 					{#if !query && options.indexOf(option) < 9}<kbd>{options.indexOf(option) + 1}</kbd>{/if}
@@ -223,8 +222,8 @@
 			{/if}
 		</div>
 		<div class="ms-foot">
-			<span><kbd>1–9</kbd> toggle · <kbd>↵</kbd> pick · <kbd>esc</kbd> done</span>
-			<button onclick={() => onchange([])} disabled={!value.length}>Clear all</button>
+			<span><kbd>1–9</kbd> {single ? 'choose' : 'toggle'} · <kbd>↵</kbd> pick · <kbd>esc</kbd> done</span>
+			<button onclick={() => onchange([])} disabled={!value.length}>{single ? 'Clear' : 'Clear all'}</button>
 		</div>
 	</div>
 {/if}

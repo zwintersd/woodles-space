@@ -36,7 +36,15 @@
 		const outside = (event: PointerEvent) => { if (!menu.contains(event.target as Node)) onClose(false); };
 		const blur = () => { if (document.activeElement?.tagName === 'IFRAME') onClose(false); };
 		const dismiss = () => onClose(false);
-		const scroll = (event: Event) => { if (!menu.contains(event.target as Node)) dismiss(); };
+		// Only a scroll under the menu moves what it points at; a side panel settling after the selection changed does not.
+		const scroll = (event: Event) => {
+			if (menu.contains(event.target as Node)) return;
+			if (event.target instanceof Element) {
+				const box = event.target.getBoundingClientRect();
+				if (x < box.left || x > box.right || y < box.top || y > box.bottom) return;
+			}
+			dismiss();
+		};
 		window.addEventListener('pointerdown', outside, true);
 		window.addEventListener('blur', blur);
 		window.addEventListener('resize', dismiss);

@@ -8,21 +8,28 @@
 	import { boardLibrary } from '../../../whiteboard/src/lib/library';
 	import FieldDialog from '$lib/FieldDialog.svelte';
 	import FindBar from '$lib/FindBar.svelte';
-	import MultiSelectCell from '$lib/MultiSelectCell.svelte';
+	import OptionCell from '$lib/OptionCell.svelte';
+	import NumberCell from '$lib/NumberCell.svelte';
+	import { formatNumber, NUMBER_FORMATS, type NumberFormat } from '$lib/numberFormat';
+	import { groupKey, groupRecords, queryRecords, type RecordGroup } from '$lib/viewQuery';
+	import { chipStyle, OPTION_SHAPES } from '$lib/multiSelect';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
 	import TableToolbar from '$lib/TableToolbar.svelte';
+	import RecordSheet from '$lib/RecordSheet.svelte';
+	import ContextMenu from '@shared/ContextMenu.svelte';
+	import InspectorPanel from '@shared/InspectorPanel.svelte';
 	import ScrollFrame from '$lib/ScrollFrame.svelte';
 	import { HOMESUITE_TRASH_KEY, isHomeSuiteTrashed } from '@shared/homesuiteTrash';
 	import { candidatesFor, refreshReferenceSources, shelfSource, type ReferenceCandidate } from '../../../write/src/lib/references.svelte';
 	import { mergePulledRows, pullCollectionSources, readStackRows } from '$lib/sourceSync';
 	import { findMatches, isSearchableField, matchStats, replaceMatches, type FieldTally, type FindMatch } from '$lib/findReplace';
-	import { clearCells, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
+	import { changeFieldType, clearCells, CONVERTIBLE_TYPES, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
-		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
-		isCollection, loadCollections, mirrorStack, addOption, removeOption, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
-		type Collection, type CollectionField, type FieldType, type FieldValue
+		addField, addRecord, insertRecord, moveRecords, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
+		isCollection, loadCollections, mirrorStack, setNumberFormat, setSort, setFilters, setGroup, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
+		type Collection, type CollectionField, type FieldType, type FieldValue, type FilterRule, type GroupRule, type SortRule
 	} from '$lib/collections';
 	import '@shared/homesuiteTheme.css';
 	import './data.css';
@@ -37,6 +44,10 @@
 	let selectedCell = $state<{ recordId: string; fieldId: string } | null>(null);
 	/** Rows gathered by a shift-click or shift-drag, in table order; the anchor is where the gesture began. */
 	let rangeRecords = $state<string[]>([]);
+	/** The record open in the record view, and the field it opened on. */
+	let sheet = $state<{ recordId: string; fieldId?: string } | null>(null);
+	let dragRecords = $state<string[]>([]);
+	let dropAt = $state<{ recordId: string; side: 'before' | 'after' } | null>(null);
 	let rangeAnchor = $state('');
 	let rangeDragging = $state(false);
 	/** How long each row waits before its fill pours in, so a jump fills as a wave from the anchor. */
@@ -53,6 +64,8 @@
 	let textBurstTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastTextKey = '';
 	let dragField = '';
+	let heldRecord = $state<Collection['records'][number] | null>(null);
+	let viewRequest = $state<{ panel: 'sort' | 'filter' | 'group'; fieldId?: string; at: number } | null>(null);
 	let syncBusy = $state(false);
 	let pickerLoading = $state(false);
 	let sourceStatus = $state('');
@@ -85,12 +98,12 @@
 	}
 
 	function openDataContext(point: { x: number; y: number }, recordId = selectedRecord, fieldId = selectedField || selectedCell?.fieldId || ''): void {
-		if (!homeSuite || !collection) return;
+		if (!collection) return;
 		const ownerId = collection.id;
 		if (multiRange && rangeSet.has(recordId)) {
 			const count = rangeRecords.length;
 			const run = (id: string) => { if (collection?.id === ownerId && multiRange) command(id); };
-			context.open(point, { label: `${count} records`, detail: 'Shift-click or drag to change the selection' }, [
+			showContext(point, { label: `${count} records`, detail: 'Shift-click or drag to change the selection' }, [
 				{ id: 'view:hide-record', label: `Hide ${count} records`, detail: 'Show them again from the toolbar', group: 'view', run: () => run('view:hide-record') },
 				{ id: 'record:delete', label: `Delete ${count} records`, detail: 'Referenced items stay in their apps · undo to restore', group: 'danger', run: () => run('record:delete') }
 			]);
@@ -123,6 +136,11 @@
 				}
 			}
 			actions.push(...viewActions(record, field));
+			actions.push({ id: 'record:open', label: 'Open record', detail: 'Every field, with room for long text · ⇧↵', group: 'edit', run: () => openRecord(record.id, field?.id) });
+			actions.push({ id: 'record:insert-above', label: 'Insert record above', enabled: canReorder, detail: canReorder ? undefined : 'Clear the sort first', group: 'edit', run: () => run('record:insert-above') });
+			actions.push({ id: 'record:insert-below', label: 'Insert record below', enabled: canReorder, detail: canReorder ? undefined : 'Clear the sort first', group: 'edit', run: () => run('record:insert-below') });
+			actions.push({ id: 'record:move-up', label: 'Move up', enabled: canReorder, detail: canReorder ? '⌥↑ · or drag its number' : 'Clear the sort first', group: 'edit', run: () => run('record:move-up') });
+			actions.push({ id: 'record:move-down', label: 'Move down', enabled: canReorder, detail: canReorder ? '⌥↓' : 'Clear the sort first', group: 'edit', run: () => run('record:move-down') });
 			if (!record.sourceRef) actions.push({ id: 'record:duplicate', label: 'Duplicate record', group: 'edit', run: () => run('record:duplicate') });
 			actions.push({ id: 'record:delete', label: record.sourceRef ? 'Remove from collection' : 'Delete record', detail: record.sourceRef ? 'Keeps the source item' : 'Undo to restore', group: 'danger', run: () => run('record:delete') });
 		} else if (field) {
@@ -134,7 +152,7 @@
 			for (const [id, label] of [['record:new', 'New record'], ['field:new', 'New field…'], ['reference:add', 'Add Woodles reference…'], ['collection:export', 'Export collection'], ['empty:open', 'Find empty rows and fields…']]) actions.push({ id, label, group: 'edit', run: () => run(id) });
 			actions.push(...viewActions());
 		}
-		context.open(point, { label: record ? primaryLabel(record) : field?.name ?? collection.title, detail, ref }, actions);
+		showContext(point, { label: record ? primaryLabel(record) : field?.name ?? collection.title, detail, ref }, actions);
 
 		/** Freeze and hide verbs for whatever was right-clicked, plus the way back from each. */
 		function viewActions(record?: Collection['records'][number], field?: CollectionField): ContextAction[] {
@@ -154,6 +172,15 @@
 			if (table.frozenColumns) add('view:unfreeze-columns', 'Unfreeze fields');
 			if (record) add('view:hide-record', 'Hide record', 'Show it again from the toolbar or this menu');
 			if (field) add('view:hide-field', 'Hide field', field.primary ? 'The Primary field stays visible' : 'Values are kept', !field.primary);
+			if (field && !record) {
+				add('view:sort-asc', 'Sort ascending', 'Replaces the current sort');
+				add('view:sort-desc', 'Sort descending', 'Replaces the current sort');
+				add('view:filter-field', 'Filter by this field…');
+				if (table.group?.fieldId !== field.id) add('view:group-field', 'Group by this field', table.group ? 'Replaces the current grouping' : 'Gathers records under each value');
+			}
+			if (table.group) add('view:clear-group', 'Remove grouping');
+			if (table.sort?.length) add('view:clear-sort', 'Clear sort', 'Back to the order records were added');
+			if (table.filters?.length) add('view:clear-filters', 'Clear filters', 'Shows every unhidden record');
 			if (hiddenRecordCount) add('view:show-records', `Show hidden records (${hiddenRecordCount})`);
 			if (hiddenFieldCount) add('view:show-fields', `Show hidden fields (${hiddenFieldCount})`);
 			return view;
@@ -174,7 +201,7 @@
 	}
 
 	function dataContextEvent(event: MouseEvent): void {
-		if (!homeSuite || !(event.target instanceof Element) || !event.target.closest('.data-table')) return;
+		if (!(event.target instanceof Element) || !event.target.closest('.data-table')) return;
 		const kept = selectionUnder(event.target);
 		if (kept) { event.preventDefault(); openDataContext({ x: event.clientX, y: event.clientY }, kept.recordId, kept.fieldId); return; }
 		if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -186,7 +213,6 @@
 	}
 
 	function recordContext(event: MouseEvent, recordId: string): void {
-		if (!homeSuite) { selectRecord(recordId); return; }
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		openDataContext({ x: rect.left, y: rect.bottom }, recordId, '');
 	}
@@ -201,11 +227,44 @@
 	const hiddenRecordIds = $derived(new Set(collection?.views.table.hiddenRecords ?? []));
 	const visibleFields = $derived(orderedFields.filter((field) => field.primary || !hiddenFieldIds.has(field.id)));
 	const hiddenFieldCount = $derived(orderedFields.length - visibleFields.length);
-	/** Each visible record with its place in the whole Collection, which its row number shows. */
-	const visibleRecords = $derived(collection?.records.map((record, index) => ({ record, number: index + 1 })).filter(({ record }) => !hiddenRecordIds.has(record.id)) ?? []);
-	const hiddenRecordCount = $derived((collection?.records.length ?? 0) - visibleRecords.length);
+	/**
+	 * Each visible record with its place in the whole Collection, which its row
+	 * number shows: unhidden, through the view's filters and sort, frozen rows
+	 * first. The record being edited is held as it was, so it stays put.
+	 */
+	const recordNumbers = $derived(new Map((collection?.records ?? []).map((record, index) => [record.id, index + 1])));
+	const queriedRecords = $derived.by(() => {
+		if (!collection) return [];
+		const table = collection.views.table;
+		const shown = queryRecords(collection.records.filter((record) => !hiddenRecordIds.has(record.id)), collection.fields, table, displayText, heldRecord);
+		const frozen = table.frozenRows ?? 0;
+		const rows = shown.map((record) => ({ record, number: recordNumbers.get(record.id)! }));
+		return [...rows.filter(({ number }) => number <= frozen), ...rows.filter(({ number }) => number > frozen)];
+	});
+	const groupRule = $derived(collection?.views.table.group ?? null);
+	const groupField = $derived(groupRule ? collection?.fields.find((entry) => entry.id === groupRule.fieldId) : undefined);
+	const collapsedGroups = $derived(new Set(groupRule?.collapsed ?? []));
+	/** Frozen rows stay pinned above the groups; the rest gather under the group field's values. */
+	const recordGroups = $derived.by((): RecordGroup[] | null => {
+		if (!groupRule || !groupField) return null;
+		const frozen = collection?.views.table.frozenRows ?? 0;
+		return groupRecords(queriedRecords.filter(({ number }) => number > frozen).map(({ record }) => record), groupField, groupRule.direction, displayText, heldRecord);
+	});
+	/** Each record on screen, in screen order, with its place in the whole Collection, which its row number shows. Rows in a collapsed group are left out. */
+	const visibleRecords = $derived.by(() => {
+		if (!recordGroups) return queriedRecords;
+		const frozen = collection?.views.table.frozenRows ?? 0;
+		const open = recordGroups.flatMap((group) => collapsedGroups.has(group.key) ? [] : group.records.map((record) => ({ record, number: recordNumbers.get(record.id)! })));
+		return [...queriedRecords.filter(({ number }) => number <= frozen), ...open];
+	});
+	const rowIndexOf = $derived(new Map(visibleRecords.map(({ record }, index) => [record.id, index])));
+	const unhiddenCount = $derived((collection?.records.length ?? 0) - (collection?.records.filter((record) => hiddenRecordIds.has(record.id)).length ?? 0));
+	const filtering = $derived(!!collection?.views.table.filters?.length && queriedRecords.length !== unhiddenCount);
+	const hiddenFieldList = $derived(orderedFields.filter((entry) => hiddenFieldIds.has(entry.id)).map((entry) => ({ id: entry.id, label: entry.name })));
+	const hiddenRecordList = $derived((collection?.records ?? []).filter((record) => hiddenRecordIds.has(record.id)).map((record) => ({ id: record.id, label: primaryLabel(record) })));
+	const hiddenRecordCount = $derived((collection?.records.length ?? 0) - unhiddenCount);
 	const frozenRecords = $derived(visibleRecords.filter(({ number }) => number <= (collection?.views.table.frozenRows ?? 0)));
-	const scrollingRecords = $derived(visibleRecords.slice(frozenRecords.length));
+	const scrollingRecords = $derived(visibleRecords.filter(({ number }) => number > (collection?.views.table.frozenRows ?? 0)));
 	/** Sticky `left` for each frozen field, after the row numbers and the frozen fields before it. */
 	const frozenOffsets = $derived.by(() => {
 		const offsets = new Map<string, number>();
@@ -323,7 +382,8 @@
 		const current = collection.records.find((entry) => entry.id === recordId)?.values[field.id];
 		selectedCell = { recordId, fieldId: field.id };
 		selectedRecord = recordId;
-		updateLibrary(setCellValue(added.collection, recordId, field.id, [...(Array.isArray(current) ? current : []), added.option.id]));
+		const next = field.type === 'select' ? added.option.id : [...(Array.isArray(current) ? current : []), added.option.id];
+		updateLibrary(setCellValue(added.collection, recordId, field.id, next));
 	}
 
 	function removeRelation(recordId: string, field: CollectionField): void {
@@ -344,6 +404,170 @@
 		const next = redoStack.at(-1)!;
 		redoStack = redoStack.slice(0, -1);
 		replaceCollection(next);
+	}
+
+	/** How a cell reads, for sorting and filtering: option labels, a reference's name, a number as formatted. */
+	function displayText(record: Collection['records'][number], field: CollectionField): string {
+		const value = record.values[field.id];
+		if (field.primary) return record.sourceRef ? (sourceCandidate(record.sourceRef)?.text ?? '') : typeof value === 'string' ? value : '';
+		const named = (id: string) => field.config?.options?.find((option) => option.id === id)?.label ?? '';
+		switch (field.type) {
+			case 'select': return typeof value === 'string' ? named(value) : '';
+			case 'multi-select': return Array.isArray(value) ? value.map(named).join(', ') : '';
+			case 'relation': return isRef(value) ? referenceLabel(value) : '';
+			case 'number': return typeof value === 'number' ? formatNumber(value, field.config?.format) : '';
+			case 'checkbox': return value === true ? 'Yes' : '';
+			default: return typeof value === 'string' ? value : '';
+		}
+	}
+
+	/** Keeps the record being worked on where it is, judged as it was when it was picked up. */
+	function hold(recordId: string): void {
+		if (heldRecord?.id === recordId) return;
+		const record = collection?.records.find((entry) => entry.id === recordId);
+		heldRecord = record ? cloneJson(record) : null;
+	}
+
+	/** Folding a group is a way of looking, not an edit: it saves with the view but leaves undo alone. */
+	function applyGroup(rule: GroupRule | null): void {
+		if (!collection) return;
+		const current = collection.views.table.group;
+		const next = setGroup(collection, rule);
+		if (rule && current && rule.fieldId === current.fieldId && rule.direction === current.direction) { updateLibrary(next, false); return; }
+		setView('group', next);
+	}
+
+	function toggleGroup(key: string): void {
+		if (!groupRule) return;
+		const shut = collapsedGroups.has(key);
+		applyGroup({ ...groupRule, collapsed: shut ? (groupRule.collapsed ?? []).filter((entry) => entry !== key) : [...(groupRule.collapsed ?? []), key] });
+	}
+
+	/** What a new record takes to land in a group: the group's own value, where the field can hold one. */
+	function groupPreset(group: RecordGroup): FieldValue | undefined {
+		const field = groupField;
+		if (!field || field.sourceKey || (field.type === 'relation' && !field.primary) || !group.key) return undefined;
+		if (field.primary) return group.label;
+		switch (field.type) {
+			case 'checkbox': return group.key === 'checked' ? true : undefined;
+			case 'select': return group.key;
+			case 'multi-select': return group.key.split('|');
+			case 'number': return Number(group.key);
+			case 'date': return group.key;
+			default: return group.label;
+		}
+	}
+
+	/** Records keep the order you give them; a sort shows another order, so moving waits until it is cleared. */
+	const canReorder = $derived(!collection?.views.table.sort?.length);
+
+	function openRecord(recordId: string, fieldId?: string): void {
+		if (!collection?.records.some((entry) => entry.id === recordId)) return;
+		hold(recordId);
+		selectedRecord = recordId;
+		sheet = { recordId, fieldId };
+	}
+
+	function stepRecord(by: -1 | 1, fieldId?: string): void {
+		if (!sheet) return;
+		const at = rowIndexOf.get(sheet.recordId);
+		const next = at === undefined ? undefined : visibleRecords[at + by]?.record;
+		if (!next) return;
+		selectCell(next.id, fieldId ?? sheet.fieldId ?? '');
+		if (!fieldId) selectedCell = null;
+		sheet = { recordId: next.id, fieldId: fieldId ?? sheet.fieldId };
+	}
+
+	function closeRecord(): void {
+		const was = sheet;
+		sheet = null;
+		if (was?.fieldId) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${was.recordId}:${was.fieldId}"] :is(input, button)`)?.focus());
+	}
+
+	/** Moved records take on the group they land in, when the group field is one they can hold. */
+	function joinGroup(next: Collection, ids: readonly string[], neighborId: string): Collection {
+		const field = groupField;
+		if (!field || field.sourceKey || field.primary || field.type === 'relation') return next;
+		const neighbor = next.records.find((entry) => entry.id === neighborId);
+		if (!neighbor) return next;
+		const key = groupKey(neighbor, field, displayText);
+		return ids.reduce((acc, id) => {
+			const record = acc.records.find((entry) => entry.id === id);
+			return record && groupKey(record, field, displayText) !== key ? setCellValue(acc, id, field.id, cloneJson(neighbor.values[field.id] ?? null)) : acc;
+		}, next);
+	}
+
+	function placeRecords(ids: string[], targetId: string, side: 'before' | 'after'): boolean {
+		if (!collection || !canReorder || !ids.length) return false;
+		const moved = joinGroup(moveRecords(collection, ids, targetId, side), ids, targetId);
+		if (moved === collection) return false;
+		heldRecord = null;
+		updateLibrary(moved);
+		return true;
+	}
+
+	/** Up or down past the next row on screen, so hidden and filtered-out records never make a move look stuck. */
+	function moveSelected(by: -1 | 1, fieldId?: string): void {
+		if (!collection || !selectedRecord) return;
+		if (!canReorder) { say('Records are sorted. Clear the sort to move them by hand.'); return; }
+		const ids = multiRange ? rangeRecords : [selectedRecord];
+		const places = ids.map((id) => rowIndexOf.get(id)).filter((at): at is number => at !== undefined);
+		if (!places.length) return;
+		const neighbor = visibleRecords[by < 0 ? Math.min(...places) - 1 : Math.max(...places) + 1]?.record;
+		if (!neighbor) return;
+		if (placeRecords(ids, neighbor.id, by < 0 ? 'before' : 'after') && fieldId) {
+			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${selectedRecord}:${fieldId}"] :is(input, button)`)?.focus());
+		}
+	}
+
+	function insertNear(recordId: string, side: 'before' | 'after'): void {
+		if (!collection) return;
+		if (!canReorder) { say('Records are sorted, so a new one would not stay where you put it. Clear the sort first.'); return; }
+		const before = new Set(collection.records.map((entry) => entry.id));
+		let next = insertRecord(collection, recordId, side);
+		const fresh = next.records.find((entry) => !before.has(entry.id));
+		if (!fresh) return;
+		next = joinGroup(next, [fresh.id], recordId);
+		heldRecord = next.records.find((entry) => entry.id === fresh.id) ?? null;
+		updateLibrary(next);
+		const primary = collection.fields.find((entry) => entry.primary)?.id ?? '';
+		selectedRecord = fresh.id;
+		selectedCell = { recordId: fresh.id, fieldId: primary };
+		requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${fresh.id}:${primary}"] input`)?.focus());
+	}
+
+	function startDrag(event: DragEvent, recordId: string): void {
+		if (!canReorder) { event.preventDefault(); say('Records are sorted. Clear the sort to drag them into place.'); return; }
+		dragRecords = multiRange && rangeSet.has(recordId) ? [...rangeRecords] : [recordId];
+		event.dataTransfer?.setData('text/plain', dragRecords.map((id) => primaryLabel(collection!.records.find((entry) => entry.id === id)!)).join('\n'));
+		if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+	}
+
+	function dragOver(event: DragEvent, recordId: string): void {
+		if (!dragRecords.length) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		const side = event.clientY < box.top + box.height / 2 ? 'before' : 'after';
+		dropAt = dragRecords.includes(recordId) ? null : { recordId, side };
+	}
+
+	function dropRecords(event: DragEvent): void {
+		event.preventDefault();
+		const target = dropAt, ids = dragRecords;
+		endDrag();
+		if (!target) return;
+		if (placeRecords(ids, target.recordId, target.side) && ids.length > 1) say(`Moved ${ids.length} records.`);
+	}
+
+	function endDrag(): void { dragRecords = []; dropAt = null; }
+
+	function setView(change: 'sort' | 'filters' | 'group', next: Collection): void {
+		if (!collection) return;
+		heldRecord = null;
+		// Typing a filter's value is one change for undo, not one per key.
+		recordBurst(`view:${change}`);
+		updateLibrary(next, false);
 	}
 
 	function primaryLabel(record: Collection['records'][number]): string {
@@ -379,12 +603,21 @@
 		} catch { /* A cold reference remains visible. */ }
 	}
 
-	function addNewRecord(): void {
+	function addNewRecord(group?: RecordGroup): void {
 		if (!collection) return;
-		const next = addRecord(collection);
+		let next = addRecord(collection);
+		const preset = group ? groupPreset(group) : undefined;
+		const fresh = next.records.at(-1);
+		if (fresh && groupField && preset !== undefined) next = setCellValue(next, fresh.id, groupField.id, preset);
+		if (group && collapsedGroups.has(group.key) && groupRule) next = setGroup(next, { ...groupRule, collapsed: groupRule.collapsed?.filter((key) => key !== group.key) });
+		// Held before it shows, so a filter can't hide the row you are about to fill in.
+		heldRecord = next.records.at(-1) ?? null;
 		updateLibrary(next);
 		selectedRecord = next.records.at(-1)?.id ?? '';
 		selectedCell = selectedRecord ? { recordId: selectedRecord, fieldId: collection.fields.find((entry) => entry.primary)?.id ?? '' } : null;
+		// Straight into its first cell, so you can type its name.
+		const cell = selectedCell;
+		if (cell) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${cell.recordId}:${cell.fieldId}"] input`)?.focus());
 	}
 
 	function addExternal(candidate: ReferenceCandidate): void {
@@ -395,9 +628,9 @@
 		pickerFor = null;
 	}
 
-	function createField(name: string, type: FieldType): void {
+	function createField(name: string, type: FieldType, options: string[] = []): void {
 		if (!collection) return;
-		updateLibrary(addField(collection, name, type));
+		updateLibrary(addField(collection, name, type, options));
 		addFieldOpen = false;
 	}
 
@@ -412,6 +645,7 @@
 	}
 
 	function selectRecord(recordId: string): void {
+		hold(recordId);
 		rangeRecords = [];
 		selectedRecord = recordId;
 		selectedField = '';
@@ -420,6 +654,7 @@
 	}
 
 	function selectCell(recordId: string, fieldId: string): void {
+		hold(recordId);
 		rangeRecords = [];
 		selectedRecord = recordId;
 		selectedField = '';
@@ -518,6 +753,15 @@
 		return field?.type === 'relation' && isRef(activeRecord?.values[field.id] ?? null);
 	}
 
+	/** The arrow a sorted field's header carries, numbered when several fields sort. */
+	function sortMark(field: CollectionField): { text: string; title: string } | null {
+		const rules = collection?.views.table.sort ?? [];
+		const at = rules.findIndex((rule) => rule.fieldId === field.id);
+		if (at === -1) return null;
+		const many = rules.length > 1;
+		return { text: `${rules[at].direction === 'asc' ? '↑' : '↓'}${many ? at + 1 : ''}`, title: `Sorted ${rules[at].direction === 'asc' ? 'ascending' : 'descending'}${many ? `, rule ${at + 1} of ${rules.length}` : ''}` };
+	}
+
 	function fieldGlyph(field: CollectionField): string {
 		if (field.primary) return '◆';
 		return field.type === 'checkbox' ? '□' : field.type === 'relation' ? '↗' : field.type === 'date' ? '◷' : '·';
@@ -544,6 +788,9 @@
 		}
 		else if (id === 'record:delete' && collection && selectedRecord) { updateLibrary(removeRecord(collection, selectedRecord)); selectedRecord = ''; }
 		else if (id === 'relation:remove' && collection && selectedCell) { const field = collection.fields.find((entry) => entry.id === selectedCell?.fieldId); if (field?.type === 'relation') removeRelation(selectedCell.recordId, field); }
+		else if (id === 'record:open' && selectedRecord) openRecord(selectedRecord, selectedCell?.fieldId);
+		else if ((id === 'record:insert-above' || id === 'record:insert-below') && selectedRecord) insertNear(selectedRecord, id === 'record:insert-above' ? 'before' : 'after');
+		else if ((id === 'record:move-up' || id === 'record:move-down') && selectedRecord) moveSelected(id === 'record:move-up' ? -1 : 1);
 		else if (id === 'record:duplicate' && collection && selectedRecord && !multiRange) {
 			const at = collection.records.findIndex((entry) => entry.id === selectedRecord);
 			const next = duplicateRecord(collection, selectedRecord);
@@ -556,6 +803,11 @@
 			selectField(next.fields.at(-1)?.id ?? activeField.id);
 		}
 		else if (id === 'field:delete') deleteSelectedField();
+		else if ((id.startsWith('field:option-up:') || id.startsWith('field:option-down:')) && collection && activeField) {
+			const up = id.startsWith('field:option-up:');
+			updateLibrary(moveOption(collection, activeField.id, id.slice(up ? 'field:option-up:'.length : 'field:option-down:'.length), up ? -1 : 1));
+		}
+		else if (id.startsWith('field:option-color:') && collection && activeField) updateLibrary(cycleOptionTint(collection, activeField.id, id.slice('field:option-color:'.length)));
 		else if (id.startsWith('field:remove-option:') && collection && activeField) {
 			const optionId = id.slice('field:remove-option:'.length);
 			const option = activeField.config?.options?.find((entry) => entry.id === optionId);
@@ -612,9 +864,18 @@
 		else if (id === 'view:hide-field' && fieldId) next = setHidden(collection, 'columns', fieldId, true);
 		else if (id === 'view:show-records') next = showAllHidden(collection, 'rows');
 		else if (id === 'view:show-fields') next = showAllHidden(collection, 'columns');
+		else if ((id === 'view:sort-asc' || id === 'view:sort-desc') && fieldId) next = setSort(collection, [{ fieldId, direction: id === 'view:sort-asc' ? 'asc' : 'desc' }]);
+		else if (id === 'view:clear-sort') next = setSort(collection, []);
+		else if (id === 'view:clear-filters') next = setFilters(collection, []);
+		else if (id === 'view:filter-field' && fieldId) { viewRequest = { panel: 'filter', fieldId, at: Date.now() }; return; }
+		else if (id === 'view:group-field' && fieldId) next = setGroup(collection, { fieldId, direction: 'asc' });
+		else if (id === 'view:clear-group') next = setGroup(collection, null);
+		else if (id.startsWith('view:show-field:')) next = setHidden(collection, 'columns', id.slice('view:show-field:'.length), false);
+		else if (id.startsWith('view:show-record:')) next = setHidden(collection, 'rows', id.slice('view:show-record:'.length), false);
 		if (next === collection) return;
 		if (id === 'view:hide-record') { selectedRecord = ''; selectedCell = null; rangeRecords = []; }
 		if (id === 'view:hide-field') { selectedField = ''; selectedCell = null; }
+		if (id.startsWith('view:sort') || id.startsWith('view:clear') || id === 'view:group-field') heldRecord = null;
 		updateLibrary(next);
 	}
 
@@ -781,6 +1042,21 @@
 
 	function inspectorChange(controlId: string, value: string): void {
 		if (!collection || !activeField) return;
+		if (controlId === 'field:format') {
+			updateLibrary(setNumberFormat(collection, activeField.id, value as NumberFormat));
+			publishState();
+			return;
+		}
+		if (controlId === 'field:type') {
+			const from = activeField;
+			const changed = changeFieldType(collection, from.id, value as FieldType);
+			if (changed.collection !== collection) {
+				updateLibrary(changed.collection);
+				say(`${from.name} is now ${typeName(value as FieldType)}.${changed.lost ? ` ${changed.lost} ${changed.lost === 1 ? 'value' : 'values'} couldn’t carry over and ${changed.lost === 1 ? 'was' : 'were'} cleared.` : ''} Undo changes it back.`);
+			}
+			publishState();
+			return;
+		}
 		recordBurst(`inspector:${activeField.id}:${controlId}`);
 		if (controlId === 'field:name') updateLibrary(renameField(collection, activeField.id, value), false);
 		else if (controlId.startsWith('option:')) {
@@ -791,6 +1067,15 @@
 		publishState();
 	}
 
+	function typeName(type: FieldType): string { return type === 'multi-select' ? 'Multi-select' : type === 'url' ? 'URL' : type[0].toUpperCase() + type.slice(1); }
+
+	/** A field's type changes from the panel, except where its values can't follow: the Primary, a synced column, a Relation. */
+	function typeControl(field: CollectionField) {
+		if (field.primary) return { id: 'field:type', label: 'Type', value: 'Primary · Text', readonly: true };
+		if (field.sourceKey || !CONVERTIBLE_TYPES.includes(field.type)) return { id: 'field:type', label: 'Type', value: typeName(field.type), readonly: true };
+		return { id: 'field:type', label: 'Type', value: field.type, kind: 'select' as const, options: CONVERTIBLE_TYPES.map((type) => ({ value: type, label: typeName(type) })) };
+	}
+
 	function hasOptions(field: CollectionField): boolean { return field.type === 'select' || field.type === 'multi-select'; }
 
 	function selectedFieldForView(): CollectionField | null {
@@ -799,7 +1084,14 @@
 	}
 
 	function publishState(): void {
-		if (!collection || !homeSuite) return;
+		if (!homeSuite) return;
+		const state = surfaceState();
+		if (state) postHomeSuiteState(state);
+	}
+
+	/** Shown by the HomeSuite shell around this surface, or by the page itself when it is opened on its own. */
+	function surfaceState(): HomeSuiteSurfaceState | null {
+		if (!collection) return null;
 		const rangeCount = multiRange ? rangeRecords.length : 0;
 		const selected = rangeCount
 			? { kind: 'records', label: `${rangeCount} records`, count: rangeCount }
@@ -811,7 +1103,7 @@
 		const rows = rangeCount
 			? [{ label: 'Selected', value: `${rangeCount} of ${visibleRecords.length} records` }, { label: 'Extend', value: 'Shift-click or shift-drag' }]
 			: activeField
-			? [{ label: 'Type', value: activeField.type }, { label: 'Primary', value: activeField.primary ? 'Yes' : 'No' }, { label: 'Field id', value: activeField.id }]
+			? [{ label: 'Type', value: typeName(activeField.type) }, { label: 'Primary', value: activeField.primary ? 'Yes' : 'No' }, { label: 'Field id', value: activeField.id }]
 			: activeRecord
 				? [
 					{ label: 'Identity', value: activeRecord.sourceRef ? `${activeRecord.sourceRef.app} · ${activeRecord.sourceRef.kind}` : 'Native record' },
@@ -826,8 +1118,18 @@
 		const controls = activeField
 			? [
 				{ id: 'field:name', label: 'Field name', value: activeField.name },
-				{ id: 'field:type', label: 'Type', value: activeField.primary ? 'Primary · Text' : activeField.type, readonly: true },
-				...(activeField.config?.options ?? []).map((option, index) => ({ id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label, action: { commandId: `field:remove-option:${option.id}`, label: `Remove option “${option.label}”` } }))
+				typeControl(activeField),
+				...(activeField.type === 'number' && !activeField.sourceKey ? [{ id: 'field:format', label: 'Show numbers as', value: activeField.config?.format ?? 'plain', kind: 'select' as const, options: NUMBER_FORMATS.map((entry) => ({ value: entry.value, label: entry.label })) }] : []),
+				...(activeField.config?.options ?? []).map((option, index, all) => ({
+					id: `option:${option.id}`, label: `Option ${index + 1}`, value: option.label,
+					swatch: optionSwatch(option.tint, index).solid,
+					tools: [
+						{ commandId: `field:option-color:${option.id}`, label: `Change “${option.label}” color`, icon: 'swatch' as const },
+						...(index > 0 ? [{ commandId: `field:option-up:${option.id}`, label: `Move “${option.label}” up`, icon: 'up' as const }] : []),
+						...(index < all.length - 1 ? [{ commandId: `field:option-down:${option.id}`, label: `Move “${option.label}” down`, icon: 'down' as const }] : [])
+					],
+					action: { commandId: `field:remove-option:${option.id}`, label: `Remove option “${option.label}”` }
+				}))
 			]
 			: undefined;
 		const actions = rangeCount
@@ -846,7 +1148,12 @@
 			{ id: 'empty:select-rows', label: `Select empty rows${emptyRows.length ? ` (${emptyRows.length})` : ''}`, enabled: emptyRows.length > 0 },
 			{ id: 'empty:delete-rows', label: `Delete empty rows${emptyRows.length ? ` (${emptyRows.length})` : ''}`, enabled: emptyRows.length > 0 },
 			{ id: 'empty:delete-fields', label: `Delete empty fields${emptyFields.length ? ` (${emptyFields.length})` : ''}`, enabled: emptyFields.length > 0 },
-		{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord && !rangeCount },
+		{ id: 'record:open', label: 'Open record', shortcut: '⇧ ↵', enabled: !!selectedRecord && !rangeCount },
+			{ id: 'record:insert-above', label: 'Insert record above', enabled: !!selectedRecord && !rangeCount && canReorder },
+			{ id: 'record:insert-below', label: 'Insert record below', enabled: !!selectedRecord && !rangeCount && canReorder },
+			{ id: 'record:move-up', label: rangeCount ? `Move ${rangeCount} records up` : 'Move record up', shortcut: '⌥ ↑', enabled: !!selectedRecord && canReorder },
+			{ id: 'record:move-down', label: rangeCount ? `Move ${rangeCount} records down` : 'Move record down', shortcut: '⌥ ↓', enabled: !!selectedRecord && canReorder },
+			{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord && !rangeCount },
 			{ id: 'record:delete', label: rangeCount ? `Delete ${rangeCount} records` : activeRecord?.sourceRef ? 'Remove from collection' : 'Delete record', enabled: !!selectedRecord },
 			{ id: 'relation:remove', label: 'Remove reference', enabled: relationSelected() },
 			{ id: 'field:duplicate', label: 'Duplicate field', enabled: !!activeField },
@@ -861,14 +1168,54 @@
 			{ id: 'view:hide-record', label: rangeCount ? `Hide ${rangeCount} records` : 'Hide record', enabled: !!activeRecord, group: 'view' },
 			{ id: 'view:hide-field', label: 'Hide field', enabled: !!selectedFieldForView() && !selectedFieldForView()?.primary, group: 'view' },
 			{ id: 'view:show-records', label: `Show hidden records${hiddenRecordCount ? ` (${hiddenRecordCount})` : ''}`, enabled: hiddenRecordCount > 0, group: 'view' },
-			{ id: 'view:show-fields', label: `Show hidden fields${hiddenFieldCount ? ` (${hiddenFieldCount})` : ''}`, enabled: hiddenFieldCount > 0, group: 'view' }
+			{ id: 'view:show-fields', label: `Show hidden fields${hiddenFieldCount ? ` (${hiddenFieldCount})` : ''}`, enabled: hiddenFieldCount > 0, group: 'view' },
+			{ id: 'view:sort-asc', label: 'Sort by this field, ascending', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:sort-desc', label: 'Sort by this field, descending', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:filter-field', label: 'Filter by this field…', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:clear-sort', label: 'Clear sort', enabled: !!collection.views.table.sort?.length, group: 'view' },
+			{ id: 'view:clear-filters', label: 'Clear filters', enabled: !!collection.views.table.filters?.length, group: 'view' },
+			{ id: 'view:group-field', label: 'Group by this field', enabled: !!selectedFieldForView(), group: 'view' },
+			{ id: 'view:clear-group', label: 'Remove grouping', enabled: !!collection.views.table.group, group: 'view' }
 		];
 		const state: HomeSuiteSurfaceState = {
 			artifact: { id: collection.id, kind: 'collection', title: collection.title }, selection: selected,
 			inspector: { title: rangeCount ? `${rangeCount} records` : activeField?.name ?? (activeRecord ? primaryLabel(activeRecord) : collection.title), rows, controls, actions },
 			modes: [], activeMode: 'table', commands, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0
 		};
-		postHomeSuiteState(state);
+		return state;
+	}
+
+	// Opened on its own, the page keeps its own inspector and menus, the ones HomeSuite would show around it.
+	const standaloneState = $derived(!homeSuite && collection ? surfaceState() : null);
+	let panelOpen = $state(false);
+	let localMenu = $state<{ label: string; detail: string; x: number; y: number; items: ContextAction[]; returnTo: HTMLElement | null } | null>(null);
+	const PANEL_KEY = 'woodles.data.inspector';
+
+	function setPanelOpen(open: boolean): void {
+		panelOpen = open;
+		try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* The panel still works without storage. */ }
+	}
+
+	function showContext(point: { x: number; y: number }, target: { label: string; detail: string; ref?: WoodlesRef }, actions: ContextAction[]): void {
+		if (homeSuite) { context.open(point, target, actions); return; }
+		const items = [...actions];
+		if (!panelOpen) items.push({ id: 'context:inspector', label: 'Show inspector', group: 'view', run: () => setPanelOpen(true) });
+		const order = ['edit', 'connect', 'view', 'danger'];
+		items.sort((a, b) => order.indexOf(a.group ?? 'edit') - order.indexOf(b.group ?? 'edit'));
+		localMenu = { label: target.label, detail: target.detail, ...point, items, returnTo: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+	}
+
+	function runLocalMenu(id: string): void {
+		const menu = localMenu;
+		closeLocalMenu(true);
+		const item = menu?.items.find((entry) => entry.id === id);
+		if (item && item.enabled !== false) item.run();
+	}
+
+	function closeLocalMenu(restoreFocus: boolean): void {
+		const menu = localMenu;
+		localMenu = null;
+		if (restoreFocus && menu?.returnTo?.isConnected) menu.returnTo.focus({ preventScroll: true });
 	}
 
 	function onShellMessage(event: MessageEvent): void {
@@ -890,16 +1237,30 @@
 		else if (message.action === 'focus') document.querySelector<HTMLElement>('.data-table input')?.focus();
 	}
 
+	/** Sideways arrows leave a cell unless they would move a text caret; number, date, and button cells have none. */
+	function caretAt(target: EventTarget | null, edge: 'start' | 'end'): boolean {
+		if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) || target.selectionStart === null) return true;
+		if (target.selectionStart !== target.selectionEnd) return false;
+		return edge === 'start' ? target.selectionStart === 0 : target.selectionStart === target.value.length;
+	}
+
 	function cellKeydown(event: KeyboardEvent, rowIndex: number, colIndex: number, recordId: string, fieldId: string): void {
 		if (!collection) return;
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
 		if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); addNewRecord(); return; }
+		if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); openRecord(recordId, fieldId); return; }
+		if (event.altKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+			event.preventDefault();
+			if (!rangeSet.has(recordId)) { rangeRecords = []; selectedRecord = recordId; }
+			moveSelected(event.key === 'ArrowUp' ? -1 : 1, fieldId);
+			return;
+		}
 		let nextRow = rowIndex, nextCol = colIndex;
 		const rows = visibleRecords.map(({ record }) => record);
 		if (event.key === 'ArrowDown') nextRow = Math.min(rows.length - 1, rowIndex + 1);
 		else if (event.key === 'ArrowUp') nextRow = Math.max(0, rowIndex - 1);
-		else if (event.key === 'ArrowRight' && (event.target as HTMLInputElement).selectionStart === (event.target as HTMLInputElement).value?.length) nextCol = Math.min(visibleFields.length - 1, colIndex + 1);
-		else if (event.key === 'ArrowLeft' && (event.target as HTMLInputElement).selectionStart === 0) nextCol = Math.max(0, colIndex - 1);
+		else if (event.key === 'ArrowRight' && caretAt(event.target, 'end')) nextCol = Math.min(visibleFields.length - 1, colIndex + 1);
+		else if (event.key === 'ArrowLeft' && caretAt(event.target, 'start')) nextCol = Math.max(0, colIndex - 1);
 		else if (event.key === 'Tab') { nextCol = colIndex + (event.shiftKey ? -1 : 1); if (nextCol < 0) { nextCol = visibleFields.length - 1; nextRow = Math.max(0, rowIndex - 1); } if (nextCol >= visibleFields.length) { nextCol = 0; nextRow++; if (nextRow >= rows.length) { addNewRecord(); return; } } }
 		else if (event.key === 'Enter') { nextRow = Math.min(rows.length, rowIndex + 1); if (nextRow === rows.length) { addNewRecord(); return; } }
 		else return;
@@ -1016,6 +1377,11 @@
 	function isRef(value: FieldValue): value is WoodlesRef { return !!value && typeof value === 'object' && !Array.isArray(value) && 'app' in value; }
 
 	onMount(() => {
+		if (!homeSuite) {
+			let saved: string | null = null;
+			try { saved = localStorage.getItem(PANEL_KEY); } catch { /* no storage: fall back to the screen size */ }
+			panelOpen = saved ? saved === 'open' : window.matchMedia('(min-width: 1000px)').matches;
+		}
 		const loaded = loadCollections();
 		if (loaded.issue) saveIssue = loaded.issue.message;
 		collection = loaded.collections.find((entry) => entry.id === collectionId) ?? null;
@@ -1070,7 +1436,7 @@
 	});
 
 	function globalKeydown(event: KeyboardEvent): void {
-		if (homeSuite && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+		if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
 			if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
 			event.preventDefault(); openDataContext({ x: 16, y: 16 }); return;
 		}
@@ -1081,11 +1447,23 @@
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && collection && !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]'))) {
 			event.preventDefault(); event.shiftKey ? redo() : undo(); return;
 		}
-		if (event.key === 'F2' && collection) { event.preventDefault(); addFieldOpen = true; }
+		if (event.key === 'F2' && collection && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); addFieldOpen = true; }
 		if ((event.key === 'Delete' || event.key === 'Backspace') && collection && selectedRecord) {
 			const target = event.target as HTMLElement | null;
-			if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+			if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
 			event.preventDefault();
+			// A key pressed in a cell clears that cell; only a selected row, by its number, deletes the record.
+			const cell = target?.closest<HTMLElement>('td[data-cell]');
+			if (cell) {
+				const key = cell.dataset.cell ?? '';
+				const recordId = key.slice(0, key.lastIndexOf(':')), fieldId = key.slice(key.lastIndexOf(':') + 1);
+				const field = collection.fields.find((entry) => entry.id === fieldId);
+				const record = collection.records.find((entry) => entry.id === recordId);
+				if (!field || !record || (field.primary && record.sourceRef)) return;
+				if (field.type === 'checkbox' && record.values[field.id] === true) mutateCell(recordId, field, false);
+				else if (field.type === 'relation' && isRef(record.values[field.id] ?? null)) removeRelation(recordId, field);
+				return;
+			}
 			const selectedRelation = selectedCell && collection.fields.find((field) => field.id === selectedCell?.fieldId);
 			if (selectedRelation?.type === 'relation' && isRef(activeRecord?.values[selectedRelation.id] ?? null)) command('relation:remove');
 			else command('record:delete');
@@ -1103,11 +1481,24 @@
 		class:empty-row={emptyRowSet.has(record.id)}
 		class:range-head={multiRange && selectedRecord === record.id}
 		class:frozen-edge={frozenRecords.at(-1)?.record.id === record.id}
+		class:dragging={dragRecords.includes(record.id)}
+		class:drop-before={dropAt?.recordId === record.id && dropAt.side === 'before'}
+		class:drop-after={dropAt?.recordId === record.id && dropAt.side === 'after'}
 		style={`--wave:${rangeWave[record.id] ?? 0}ms`}
 		data-record={record.id}
+		ondragover={(event) => dragOver(event, record.id)}
+		ondrop={dropRecords}
 	>
 		<td class="row-number">
-			<button aria-label={`Select ${primaryLabel(record)}`} onclick={() => selectRecord(record.id)}>{number}</button>
+			<button
+				aria-label={`Select ${primaryLabel(record)}`}
+				title={canReorder ? 'Select · drag to move' : undefined}
+				draggable={canReorder}
+				class:grabbable={canReorder}
+				onclick={() => selectRecord(record.id)}
+				ondragstart={(event) => startDrag(event, record.id)}
+				ondragend={endDrag}
+			>{number}</button>
 		</td>
 		{#each visibleFields as field, colIndex (field.id)}
 			{@const value = fieldValue(record, field)}
@@ -1130,26 +1521,29 @@
 						{referenceLabel(record.sourceRef)}{#if !sourceCandidate(record.sourceRef)} <span class="cold">cold</span>{/if}
 					</button>
 				{:else if field.type === 'text' || field.type === 'url'}
+					{@const lines = typeof value === 'string' && value.includes('\n')}
 					<input
 						aria-label={cellLabel(field, record)}
-						value={typeof value === 'string' ? value : ''}
+						value={typeof value === 'string' ? (lines ? value.replace(/\s*\n\s*/g, ' ⏎ ') : value) : ''}
 						placeholder={field.primary ? 'Name this record' : '—'}
-						readonly={!!field.sourceKey}
-						title={field.sourceKey ? 'Synced from its source app' : undefined}
+						readonly={!!field.sourceKey || lines}
+						class:multiline={lines}
+						title={field.sourceKey ? 'Synced from its source app' : lines ? 'Several lines · Enter or double-click to open' : undefined}
 						onfocus={() => selectCell(record.id, field.id)}
 						oninput={(event) => setText(record.id, field.id, event.currentTarget.value)}
-						{onkeydown}
+						ondblclick={() => { if (lines) openRecord(record.id, field.id); }}
+						onkeydown={(event) => { if (lines && event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey) { event.preventDefault(); openRecord(record.id, field.id); return; } onkeydown(event); }}
 					/>
 					{#if field.type === 'url' && typeof value === 'string' && value}
 						<a class="url-open" href={value} target="_blank" rel="noreferrer" aria-label={`Open ${value}`} onclick={(event) => event.stopPropagation()}>↗</a>
 					{/if}
 				{:else if field.type === 'number'}
-					<input
-						type="number"
-						aria-label={cellLabel(field, record)}
-						value={typeof value === 'number' ? value : ''}
+					<NumberCell
+						value={typeof value === 'number' ? value : null}
+						format={field.config?.format}
+						label={cellLabel(field, record)}
+						onchange={(next) => setNumber(record.id, field, next)}
 						onfocus={() => selectCell(record.id, field.id)}
-						oninput={(event) => { const n = event.currentTarget.valueAsNumber; setNumber(record.id, field, Number.isFinite(n) ? n : null); }}
 						{onkeydown}
 					/>
 				{:else if field.type === 'checkbox'}
@@ -1171,24 +1565,14 @@
 						onchange={(event) => mutateCell(record.id, field, event.currentTarget.value || null)}
 						{onkeydown}
 					/>
-				{:else if field.type === 'select'}
-					<select
-						aria-label={cellLabel(field, record)}
-						value={typeof value === 'string' ? value : ''}
-						onfocus={() => selectCell(record.id, field.id)}
-						onchange={(event) => mutateCell(record.id, field, event.currentTarget.value || null)}
-						{onkeydown}
-					>
-						<option value="">—</option>
-						{#each field.config?.options ?? [] as option}<option value={option.id}>{option.label}</option>{/each}
-					</select>
-				{:else if field.type === 'multi-select'}
-					<MultiSelectCell
+				{:else if field.type === 'select' || field.type === 'multi-select'}
+					<OptionCell
+						single={field.type === 'select'}
 						options={field.config?.options ?? []}
-						value={Array.isArray(value) ? value : []}
+						value={Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : []}
 						width={collection?.views.table.columnWidths[field.id] ?? 160}
 						label={cellLabel(field, record)}
-						onchange={(ids) => mutateCell(record.id, field, ids)}
+						onchange={(ids) => mutateCell(record.id, field, field.type === 'select' ? ids[0] ?? null : ids)}
 						oncreate={(label) => createOption(record.id, field, label)}
 						onfocus={() => selectCell(record.id, field.id)}
 						{onkeydown}
@@ -1203,10 +1587,15 @@
 						{/if}
 					</div>
 				{/if}
+				{#if field.primary}
+					<button class="row-open" aria-label={`Open ${primaryLabel(record) || 'record'}`} title="Open record (⇧↵)" onclick={(event) => { event.stopPropagation(); openRecord(record.id, field.id); }}>
+						<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1.5h3.5V5M10.5 1.5 6.5 5.5M5 10.5H1.5V7M1.5 10.5l4-4" /></svg>
+					</button>
+				{/if}
 			</td>
 		{/each}
 		<td class="row-actions" style={`--col:${visibleFields.length + 1}`}>
-			<button aria-label={`Actions for ${primaryLabel(record)}`} title="Record actions" aria-haspopup={homeSuite ? 'menu' : undefined} onclick={(event) => recordContext(event, record.id)}>⋯</button>
+			<button aria-label={`Actions for ${primaryLabel(record)}`} title="Record actions" aria-haspopup="menu" onclick={(event) => recordContext(event, record.id)}>⋯</button>
 		</td>
 	</tr>
 {/snippet}
@@ -1218,8 +1607,17 @@
 {:else if !collection}
 	<main class="missing"><span>Collection unavailable</span><h1>This Collection is not on this device.</h1><a href="/homesuite">Back to HomeSuite</a></main>
 {:else}
+	<div class="data-frame">
 	<main class="data-surface">
-		<TableToolbar {collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldCount} hiddenRecords={hiddenRecordCount} onCommand={command} onImport={importFile} />
+		<TableToolbar
+			{collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldList} hiddenRecords={hiddenRecordList} onCommand={command} onImport={importFile}
+			fields={orderedFields} sort={collection.views.table.sort ?? []} filters={collection.views.table.filters ?? []} {viewRequest}
+			shown={filtering ? queriedRecords.length : null}
+			onSort={(rules: SortRule[]) => collection && setView('sort', setSort(collection, rules))}
+			onFilters={(rules: FilterRule[]) => collection && setView('filters', setFilters(collection, rules))}
+			panel={homeSuite ? null : { open: panelOpen, toggle: () => setPanelOpen(!panelOpen) }}
+			group={groupField ? groupRule : null} groupKeys={recordGroups?.map((group) => group.key) ?? []} onGroup={applyGroup}
+		/>
 		{#if saveIssue}<div class="save-issue" role="status">{saveIssue}</div>{/if}
 		{#if notice}<div class="save-issue notice" role="status">{notice}</div>{/if}
 		{#if findOpen}
@@ -1270,6 +1668,9 @@
 									<span class="field-type">{fieldGlyph(field)}</span>
 									<span>{field.name}</span>
 									{#if field.sourceKey}<small class="synced-field" title="Refreshed from its source app">sync</small>{/if}
+									{#if sortMark(field)}<small class="head-mark sort-mark" title={sortMark(field)!.title}>{sortMark(field)!.text}</small>{/if}
+									{#if collection.views.table.filters?.some((rule) => rule.fieldId === field.id)}<small class="head-mark filter-mark" title="Filtered by this field">⚲</small>{/if}
+									{#if groupRule?.fieldId === field.id}<small class="head-mark group-mark" title="Grouped by this field">▤</small>{/if}
 								</button>
 								<span class="resize-grip" onpointerdown={(event) => beginResize(event, field)} aria-hidden="true"></span>
 							</th>
@@ -1281,18 +1682,74 @@
 					{/each}
 				</thead>
 				<tbody>
-					{#each scrollingRecords as { record, number }, index (record.id)}
-						{@render recordRow(record, frozenRecords.length + index, number)}
-					{/each}
+					{#if recordGroups}
+						{#each recordGroups as group (group.key)}
+							{@const shut = collapsedGroups.has(group.key)}
+							<tr class="group-row" class:shut data-group={group.key}>
+								<td colspan={visibleFields.length + 2}>
+									<div class="group-head">
+										<button class="group-toggle" aria-expanded={!shut} onclick={() => toggleGroup(group.key)}>
+											<svg class="group-caret" aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1.5 7 5 3 8.5" /></svg>
+											{#if group.options && groupField}
+												<span class="group-chips">
+													{#each group.options as optionId (optionId)}
+														{@const at = (groupField.config?.options ?? []).findIndex((entry) => entry.id === optionId)}
+														{#if at !== -1}
+															{@const chip = chipStyle(groupField.config!.options![at], at)}
+															<span class="ms-chip" style={chip.style}><svg class="ms-mark" aria-hidden="true" width="10" height="10" viewBox="0 0 12 12"><path d={OPTION_SHAPES[chip.shape]} /></svg><span>{chip.label}</span></span>
+														{/if}
+													{/each}
+												</span>
+											{:else}
+												<span class="group-label" class:blank={!group.key || group.key === 'unchecked'}>{group.label}</span>
+											{/if}
+										</button>
+										<span class="group-count">{group.records.length}</span>
+										<button class="group-add" title={`New record in ${group.label}`} aria-label={`New record in ${group.label}`} onclick={() => addNewRecord(group)}>＋</button>
+									</div>
+								</td>
+							</tr>
+							{#if !shut}
+								{#each group.records as record (record.id)}
+									{@render recordRow(record, rowIndexOf.get(record.id) ?? 0, recordNumbers.get(record.id) ?? 0)}
+								{/each}
+							{/if}
+						{/each}
+					{:else}
+						{#each scrollingRecords as { record, number }, index (record.id)}
+							{@render recordRow(record, frozenRecords.length + index, number)}
+						{/each}
+					{/if}
 					<tr class="new-record-row">
 						<td></td>
-						<td colspan={Math.max(1, visibleFields.length + 1)}><button onclick={addNewRecord}>＋ New record</button></td>
+						<td colspan={Math.max(1, visibleFields.length + 1)}><button onclick={() => addNewRecord()}>＋ New record</button></td>
 					</tr>
 				</tbody>
 			</table>
 		</ScrollFrame>
 		{#if addFieldOpen}
 			<FieldDialog onCreate={createField} onClose={() => { addFieldOpen = false; }} />
+		{/if}
+		{#if sheet}
+			{@const open = collection.records.find((entry) => entry.id === sheet?.recordId)}
+			{#if open}
+				<RecordSheet
+					record={open}
+					fields={orderedFields}
+					hidden={hiddenFieldIds}
+					title={primaryLabel(open)}
+					place={rowIndexOf.has(open.id) ? { index: rowIndexOf.get(open.id)!, total: visibleRecords.length } : null}
+					focusField={sheet.fieldId}
+					textOf={(field) => displayText(open, field)}
+					onText={(fieldId, value) => setText(open.id, fieldId, value)}
+					onNumber={(field, value) => setNumber(open.id, field, value)}
+					onValue={(field, value) => mutateCell(open.id, field, value)}
+					onCreateOption={(field, label) => createOption(open.id, field, label)}
+					onRelation={(field) => openRelationPicker(open.id, field.id)}
+					onStep={stepRecord}
+					onClose={closeRecord}
+				/>
+			{/if}
 		{/if}
 		{#if pickerFor}
 			<ReferenceDialog
@@ -1307,4 +1764,23 @@
 			/>
 		{/if}
 	</main>
+	{#if standaloneState && panelOpen}
+		<aside class="inspector-slot data-inspector" aria-label="Inspector">
+			<button class="inspector-close" aria-label="Hide inspector" title="Hide inspector" onclick={() => setPanelOpen(false)}>×</button>
+			<InspectorPanel
+				inspector={standaloneState.inspector}
+				title={standaloneState.inspector?.title || collection.title}
+				kind={standaloneState.selection?.kind || 'collection'}
+				emptyText="Select a field, record or cell to see it here."
+				onControl={inspectorChange}
+				onCommand={command}
+			/>
+		</aside>
+	{/if}
+	</div>
+	{#if localMenu}
+		{#key localMenu}
+			<ContextMenu label={localMenu.label} detail={localMenu.detail} items={localMenu.items} x={localMenu.x} y={localMenu.y} onRun={runLocalMenu} onClose={closeLocalMenu} />
+		{/key}
+	{/if}
 {/if}

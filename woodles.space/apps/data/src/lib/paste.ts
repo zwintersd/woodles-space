@@ -352,3 +352,45 @@ export function clearCells(collection: Collection, recordIds: string[], fieldIds
 	});
 	return { collection: { ...collection, records, updatedAt: stamp }, cleared };
 }
+
+// ── changing a field's type ──
+
+/** Types a field can change between; a Relation holds references, which no other type can carry. */
+export const CONVERTIBLE_TYPES: readonly FieldType[] = ['text', 'number', 'checkbox', 'date', 'select', 'multi-select', 'url'];
+
+/**
+ * Retypes a field and carries each value across as its text would paste:
+ * "3" becomes 3, "Mar 4, 2026" a date, "a, b" two options. A value that
+ * cannot become the new type is left empty and counted in `lost`. Select and
+ * multi-select keep their options, so labels map back to the same ones.
+ */
+export function changeFieldType(collection: Collection, fieldId: string, type: FieldType): { collection: Collection; lost: number } {
+	const from = collection.fields.find((entry) => entry.id === fieldId);
+	if (!from || from.primary || from.sourceKey || from.type === type || !CONVERTIBLE_TYPES.includes(from.type) || !CONVERTIBLE_TYPES.includes(type)) return { collection, lost: 0 };
+	const keepsOptions = type === 'select' || type === 'multi-select';
+	const to: CollectionField = { ...from, type, config: keepsOptions ? { options: from.config?.options ?? [] } : undefined };
+	if (!to.config) delete to.config;
+	const added = new Map<string, SelectOption[]>();
+	const empty: FieldValue = type === 'checkbox' ? false : type === 'multi-select' ? [] : type === 'text' || type === 'url' ? '' : null;
+	const stamp = new Date().toISOString();
+	let lost = 0;
+	const records = collection.records.map((record) => {
+		const was = record.values[fieldId] ?? null;
+		const blank = from.type === 'checkbox' ? was !== true : was === null || was === '' || (Array.isArray(was) && !was.length);
+		// Between select and multi-select the chosen options carry over as they are; a select keeps the first.
+		if (from.type === 'multi-select' && type === 'select') {
+			const first = Array.isArray(was) ? was[0] ?? null : null;
+			if (Array.isArray(was) && was.length > 1) lost++;
+			return { ...record, values: { ...record.values, [fieldId]: first }, updatedAt: stamp };
+		}
+		if (from.type === 'select' && type === 'multi-select') return { ...record, values: { ...record.values, [fieldId]: typeof was === 'string' ? [was] : [] }, updatedAt: stamp };
+		const cell = blank ? EMPTY : classifyText(cellText(record, from));
+		// Every value has a text, so text and url always take it; other types may not.
+		const value = convert(type === 'text' || type === 'url' ? { ...cell, text: blank ? '' : cellText(record, from) } : cell, to, added);
+		if (value === undefined && !blank) lost++;
+		return { ...record, values: { ...record.values, [fieldId]: value ?? empty }, updatedAt: stamp };
+	});
+	const options = [...(to.config?.options ?? []), ...(added.get(fieldId) ?? [])];
+	const field = keepsOptions ? { ...to, config: { options } } : to;
+	return { collection: { ...collection, fields: collection.fields.map((entry) => entry.id === fieldId ? field : entry), records, updatedAt: stamp }, lost };
+}

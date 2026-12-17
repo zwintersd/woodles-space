@@ -346,7 +346,8 @@ test('Collection edits from the inspector and number cells undo in one step', as
 	await createCollection(page, /Media/);
 	const table = page.frameLocator('iframe.native-surface');
 	await table.locator('button.field-head', { hasText: 'Notes' }).click();
-	await expect(page.getByLabel('Type', { exact: true })).toHaveAttribute('readonly', '');
+	// A field's type changes from the inspector; the cell values convert with it.
+	await expect(page.getByRole('combobox', { name: /^Type/ })).toHaveValue('text');
 	const name = page.getByLabel('Field name');
 	await name.click();
 	await name.press('End');
@@ -357,7 +358,7 @@ test('Collection edits from the inspector and number cells undo in one step', as
 	await expect(table.locator('button.field-head', { hasText: 'Notes' })).toBeVisible();
 
 	await table.getByRole('button', { name: '＋ New record' }).click();
-	const rating = table.locator('input[type=number]').first();
+	const rating = table.locator('input.number-cell').first();
 	await rating.click();
 	await rating.pressSequentially('123');
 	await expect(rating).toHaveValue('123');
@@ -557,6 +558,7 @@ test('Collection rows and fields freeze and hide from the context menu', async (
 	await page.getByRole('menuitem', { name: 'Show hidden records (1)' }).click();
 	await expect(table.locator('tr[data-record]')).toHaveCount(3);
 	await table.getByRole('button', { name: '1 hidden field' }).click();
+	await table.getByRole('group', { name: 'Hidden fields' }).getByRole('button', { name: /^Priority/ }).click();
 	await expect(table.locator('.field-head', { hasText: 'Priority' })).toHaveCount(1);
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(table.locator('.field-head', { hasText: 'Priority' })).toHaveCount(0);

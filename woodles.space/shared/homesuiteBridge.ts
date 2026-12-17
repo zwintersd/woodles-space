@@ -35,7 +35,8 @@ export type HomeSuiteSurfaceState = {
 	inspector: {
 		title: string;
 		rows: { label: string; value: string }[];
-		controls?: { id: string; label: string; value: string; kind?: 'text' | 'number' | 'select'; options?: { value: string; label: string }[]; placeholder?: string; readonly?: boolean; /** A small button beside the control, such as removing what it edits. */ action?: { commandId: string; label: string } }[];
+		controls?: { id: string; label: string; value: string; kind?: 'text' | 'number' | 'select'; options?: { value: string; label: string }[]; placeholder?: string; readonly?: boolean; /** A small button beside the control, such as removing what it edits. */ action?: { commandId: string; label: string };
+			/** A color dot by the label, and small buttons in the label's row. */ swatch?: string; tools?: { commandId: string; label: string; icon: 'up' | 'down' | 'swatch' }[] }[];
 		/** Domain commands shown in the shell's inspector slot. */
 		actions?: { commandId: string; label: string; enabled?: boolean }[];
 	} | null;

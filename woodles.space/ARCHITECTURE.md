@@ -298,7 +298,10 @@ record kind, glyph, labels, and any templates New should offer — lives on
 that kind's adapter in `surfaces.ts`, not in the shell. An inspector control
 a surface marks `readonly` is shown and not editable, and the shell never
 writes a control's value while it has focus, so a late echo cannot undo a
-later keystroke. A surface can ask to `navigate` to a `WoodlesRef` — Data's
+later keystroke. The inspector's contents are `shared/InspectorPanel.svelte`
+and the menu is `shared/ContextMenu.svelte`; Data opened on its own renders
+both itself from the same surface state, so `/data` and HomeSuite offer the
+same field and record controls. A surface can ask to `navigate` to a `WoodlesRef` — Data's
 Open source, a ⌘/Ctrl-click on a `#` reference in Write — and the shell opens
 it in place when one of its kinds owns it, in a new tab otherwise.
 
