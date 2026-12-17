@@ -19,7 +19,8 @@
 		shown,
 		onSort,
 		onFilters,
-		onGroup
+		onGroup,
+		panel = null
 	}: {
 		collection: Collection;
 		sourceStatus: string;
@@ -40,6 +41,8 @@
 		onSort: (rules: SortRule[]) => void;
 		onFilters: (rules: FilterRule[]) => void;
 		onGroup: (rule: GroupRule | null) => void;
+		/** Opened on its own, the page has its own inspector to show or hide. */
+		panel?: { open: boolean; toggle: () => void } | null;
 	} = $props();
 
 	let menu = $state<'fields' | 'records' | null>(null);
@@ -105,5 +108,8 @@
 			⇧ Import<input type="file" accept="application/json,.json" onchange={(event) => onImport(event.currentTarget.files?.[0])} />
 		</label>
 		<button onclick={() => onCommand('collection:export')} title="Export this Collection">⇩ Export</button>
+		{#if panel}
+			<button class="panel-toggle" class:active={panel.open} aria-pressed={panel.open} aria-label={panel.open ? 'Hide inspector' : 'Show inspector'} title={panel.open ? 'Hide inspector' : 'Show inspector · rename fields, change types, edit options'} onclick={panel.toggle}>☷ Inspector</button>
+		{/if}
 	</div>
 </div>

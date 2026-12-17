@@ -55,7 +55,8 @@ right-click there still reaches the browser's menu for spelling. Write's
 margins and references keep this shell menu. Right-click and keyboard Context Menu / Shift+F10 open native targets;
 visible `⋯` buttons on artifacts, records, and the selection strip support touch.
 Arrow keys, Home/End, Enter, Escape, and Tab work; menus fit inside the viewport,
-scroll on short screens, and dismiss on outside interaction, resize, and scroll.
+scroll on short screens, and dismiss on outside interaction, resize, and a scroll
+under the point they opened at (a side panel settling beside them does not count).
 
 ## Extension contract
 

@@ -20,6 +20,13 @@ so it's not easy to forget.
 
 ## 2026-12-17
 
+- **collections on their own get the inspector and menus** — opened at
+  `/data` without HomeSuite, a collection now has the same inspector
+  (☷ inspector in its toolbar) and the same right-click and ⋯ menus, so
+  fields can be renamed, retyped, hidden or deleted and options edited
+  there too. it starts open on a wide screen and remembers if you close
+  it. a menu no longer closes when a side panel scrolls beside it.
+
 - **move records, and open one to read it whole** — in `/data`, drag a
   record by its row number to put it somewhere else (selected rows move
   together), or press ⌥↑ / ⌥↓. a record's menu can also insert a new one

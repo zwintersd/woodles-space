@@ -18,6 +18,8 @@
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
 	import TableToolbar from '$lib/TableToolbar.svelte';
 	import RecordSheet from '$lib/RecordSheet.svelte';
+	import ContextMenu from '@shared/ContextMenu.svelte';
+	import InspectorPanel from '@shared/InspectorPanel.svelte';
 	import ScrollFrame from '$lib/ScrollFrame.svelte';
 	import { HOMESUITE_TRASH_KEY, isHomeSuiteTrashed } from '@shared/homesuiteTrash';
 	import { candidatesFor, refreshReferenceSources, shelfSource, type ReferenceCandidate } from '../../../write/src/lib/references.svelte';
@@ -96,12 +98,12 @@
 	}
 
 	function openDataContext(point: { x: number; y: number }, recordId = selectedRecord, fieldId = selectedField || selectedCell?.fieldId || ''): void {
-		if (!homeSuite || !collection) return;
+		if (!collection) return;
 		const ownerId = collection.id;
 		if (multiRange && rangeSet.has(recordId)) {
 			const count = rangeRecords.length;
 			const run = (id: string) => { if (collection?.id === ownerId && multiRange) command(id); };
-			context.open(point, { label: `${count} records`, detail: 'Shift-click or drag to change the selection' }, [
+			showContext(point, { label: `${count} records`, detail: 'Shift-click or drag to change the selection' }, [
 				{ id: 'view:hide-record', label: `Hide ${count} records`, detail: 'Show them again from the toolbar', group: 'view', run: () => run('view:hide-record') },
 				{ id: 'record:delete', label: `Delete ${count} records`, detail: 'Referenced items stay in their apps · undo to restore', group: 'danger', run: () => run('record:delete') }
 			]);
@@ -150,7 +152,7 @@
 			for (const [id, label] of [['record:new', 'New record'], ['field:new', 'New field…'], ['reference:add', 'Add Woodles reference…'], ['collection:export', 'Export collection'], ['empty:open', 'Find empty rows and fields…']]) actions.push({ id, label, group: 'edit', run: () => run(id) });
 			actions.push(...viewActions());
 		}
-		context.open(point, { label: record ? primaryLabel(record) : field?.name ?? collection.title, detail, ref }, actions);
+		showContext(point, { label: record ? primaryLabel(record) : field?.name ?? collection.title, detail, ref }, actions);
 
 		/** Freeze and hide verbs for whatever was right-clicked, plus the way back from each. */
 		function viewActions(record?: Collection['records'][number], field?: CollectionField): ContextAction[] {
@@ -199,7 +201,7 @@
 	}
 
 	function dataContextEvent(event: MouseEvent): void {
-		if (!homeSuite || !(event.target instanceof Element) || !event.target.closest('.data-table')) return;
+		if (!(event.target instanceof Element) || !event.target.closest('.data-table')) return;
 		const kept = selectionUnder(event.target);
 		if (kept) { event.preventDefault(); openDataContext({ x: event.clientX, y: event.clientY }, kept.recordId, kept.fieldId); return; }
 		if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -211,7 +213,6 @@
 	}
 
 	function recordContext(event: MouseEvent, recordId: string): void {
-		if (!homeSuite) { selectRecord(recordId); return; }
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		openDataContext({ x: rect.left, y: rect.bottom }, recordId, '');
 	}
@@ -1083,7 +1084,14 @@
 	}
 
 	function publishState(): void {
-		if (!collection || !homeSuite) return;
+		if (!homeSuite) return;
+		const state = surfaceState();
+		if (state) postHomeSuiteState(state);
+	}
+
+	/** Shown by the HomeSuite shell around this surface, or by the page itself when it is opened on its own. */
+	function surfaceState(): HomeSuiteSurfaceState | null {
+		if (!collection) return null;
 		const rangeCount = multiRange ? rangeRecords.length : 0;
 		const selected = rangeCount
 			? { kind: 'records', label: `${rangeCount} records`, count: rangeCount }
@@ -1174,7 +1182,40 @@
 			inspector: { title: rangeCount ? `${rangeCount} records` : activeField?.name ?? (activeRecord ? primaryLabel(activeRecord) : collection.title), rows, controls, actions },
 			modes: [], activeMode: 'table', commands, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0
 		};
-		postHomeSuiteState(state);
+		return state;
+	}
+
+	// Opened on its own, the page keeps its own inspector and menus, the ones HomeSuite would show around it.
+	const standaloneState = $derived(!homeSuite && collection ? surfaceState() : null);
+	let panelOpen = $state(false);
+	let localMenu = $state<{ label: string; detail: string; x: number; y: number; items: ContextAction[]; returnTo: HTMLElement | null } | null>(null);
+	const PANEL_KEY = 'woodles.data.inspector';
+
+	function setPanelOpen(open: boolean): void {
+		panelOpen = open;
+		try { localStorage.setItem(PANEL_KEY, open ? 'open' : 'closed'); } catch { /* The panel still works without storage. */ }
+	}
+
+	function showContext(point: { x: number; y: number }, target: { label: string; detail: string; ref?: WoodlesRef }, actions: ContextAction[]): void {
+		if (homeSuite) { context.open(point, target, actions); return; }
+		const items = [...actions];
+		if (!panelOpen) items.push({ id: 'context:inspector', label: 'Show inspector', group: 'view', run: () => setPanelOpen(true) });
+		const order = ['edit', 'connect', 'view', 'danger'];
+		items.sort((a, b) => order.indexOf(a.group ?? 'edit') - order.indexOf(b.group ?? 'edit'));
+		localMenu = { label: target.label, detail: target.detail, ...point, items, returnTo: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+	}
+
+	function runLocalMenu(id: string): void {
+		const menu = localMenu;
+		closeLocalMenu(true);
+		const item = menu?.items.find((entry) => entry.id === id);
+		if (item && item.enabled !== false) item.run();
+	}
+
+	function closeLocalMenu(restoreFocus: boolean): void {
+		const menu = localMenu;
+		localMenu = null;
+		if (restoreFocus && menu?.returnTo?.isConnected) menu.returnTo.focus({ preventScroll: true });
 	}
 
 	function onShellMessage(event: MessageEvent): void {
@@ -1336,6 +1377,11 @@
 	function isRef(value: FieldValue): value is WoodlesRef { return !!value && typeof value === 'object' && !Array.isArray(value) && 'app' in value; }
 
 	onMount(() => {
+		if (!homeSuite) {
+			let saved: string | null = null;
+			try { saved = localStorage.getItem(PANEL_KEY); } catch { /* no storage: fall back to the screen size */ }
+			panelOpen = saved ? saved === 'open' : window.matchMedia('(min-width: 1000px)').matches;
+		}
 		const loaded = loadCollections();
 		if (loaded.issue) saveIssue = loaded.issue.message;
 		collection = loaded.collections.find((entry) => entry.id === collectionId) ?? null;
@@ -1390,7 +1436,7 @@
 	});
 
 	function globalKeydown(event: KeyboardEvent): void {
-		if (homeSuite && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+		if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
 			if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
 			event.preventDefault(); openDataContext({ x: 16, y: 16 }); return;
 		}
@@ -1549,7 +1595,7 @@
 			</td>
 		{/each}
 		<td class="row-actions" style={`--col:${visibleFields.length + 1}`}>
-			<button aria-label={`Actions for ${primaryLabel(record)}`} title="Record actions" aria-haspopup={homeSuite ? 'menu' : undefined} onclick={(event) => recordContext(event, record.id)}>⋯</button>
+			<button aria-label={`Actions for ${primaryLabel(record)}`} title="Record actions" aria-haspopup="menu" onclick={(event) => recordContext(event, record.id)}>⋯</button>
 		</td>
 	</tr>
 {/snippet}
@@ -1561,6 +1607,7 @@
 {:else if !collection}
 	<main class="missing"><span>Collection unavailable</span><h1>This Collection is not on this device.</h1><a href="/homesuite">Back to HomeSuite</a></main>
 {:else}
+	<div class="data-frame">
 	<main class="data-surface">
 		<TableToolbar
 			{collection} {sourceStatus} {syncBusy} hiddenFields={hiddenFieldList} hiddenRecords={hiddenRecordList} onCommand={command} onImport={importFile}
@@ -1568,6 +1615,7 @@
 			shown={filtering ? queriedRecords.length : null}
 			onSort={(rules: SortRule[]) => collection && setView('sort', setSort(collection, rules))}
 			onFilters={(rules: FilterRule[]) => collection && setView('filters', setFilters(collection, rules))}
+			panel={homeSuite ? null : { open: panelOpen, toggle: () => setPanelOpen(!panelOpen) }}
 			group={groupField ? groupRule : null} groupKeys={recordGroups?.map((group) => group.key) ?? []} onGroup={applyGroup}
 		/>
 		{#if saveIssue}<div class="save-issue" role="status">{saveIssue}</div>{/if}
@@ -1716,4 +1764,23 @@
 			/>
 		{/if}
 	</main>
+	{#if standaloneState && panelOpen}
+		<aside class="inspector-slot data-inspector" aria-label="Inspector">
+			<button class="inspector-close" aria-label="Hide inspector" title="Hide inspector" onclick={() => setPanelOpen(false)}>×</button>
+			<InspectorPanel
+				inspector={standaloneState.inspector}
+				title={standaloneState.inspector?.title || collection.title}
+				kind={standaloneState.selection?.kind || 'collection'}
+				emptyText="Select a field, record or cell to see it here."
+				onControl={inspectorChange}
+				onCommand={command}
+			/>
+		</aside>
+	{/if}
+	</div>
+	{#if localMenu}
+		{#key localMenu}
+			<ContextMenu label={localMenu.label} detail={localMenu.detail} items={localMenu.items} x={localMenu.x} y={localMenu.y} onRun={runLocalMenu} onClose={closeLocalMenu} />
+		{/key}
+	{/if}
 {/if}
