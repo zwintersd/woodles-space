@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVersionedStorage, type StorageLike } from '@woodles/persistence';
 import {
-	addField, addRecord, createCollection, createCollectionStore, deleteField, duplicateField, duplicateRecord, importCollections, isCollection,
+	addField, addRecord, createCollection, createCollectionStore, deleteField, duplicateField, duplicateRecord, importCollections, insertRecord, isCollection, moveRecords,
 	isCollectionLibrary, removeRecord, renameField, resizeColumn, setCellValue, setFrozen, setHidden, showAllHidden, type CollectionLibrary
 } from './collections';
 
@@ -261,5 +261,45 @@ describe('duplicating fields and records', () => {
 		expect(collection.records.map((record) => record.id)[0]).toBe(first.id);
 		expect(collection.records[2].id).toBe(second.id);
 		expect(collection.records[1].id).not.toBe(first.id);
+	});
+});
+
+describe('moving and inserting records', () => {
+	function rows(count: number) {
+		let collection = createCollection('Order');
+		const name = collection.fields[0];
+		for (let at = 1; at <= count; at++) {
+			collection = addRecord(collection);
+			collection = setCellValue(collection, collection.records.at(-1)!.id, name.id, `r${at}`);
+		}
+		const names = (next: typeof collection) => next.records.map((record) => record.values[name.id] ?? '');
+		const id = (label: string) => collection.records.find((record) => record.values[name.id] === label)!.id;
+		return { collection, names, id };
+	}
+
+	it('moves records before or after another, keeping their own order', () => {
+		const { collection, names, id } = rows(5);
+		expect(names(moveRecords(collection, [id('r4')], id('r2'), 'before'))).toEqual(['r1', 'r4', 'r2', 'r3', 'r5']);
+		expect(names(moveRecords(collection, [id('r4'), id('r1')], id('r5'), 'after'))).toEqual(['r2', 'r3', 'r5', 'r1', 'r4']);
+	});
+	it('leaves the collection alone when nothing would change', () => {
+		const { collection, id } = rows(3);
+		expect(moveRecords(collection, [id('r2')], id('r2'), 'before')).toBe(collection);
+		expect(moveRecords(collection, [id('r2')], id('r3'), 'before')).toBe(collection);
+		expect(moveRecords(collection, [id('r2')], 'gone', 'after')).toBe(collection);
+	});
+	it('keeps the frozen block the same size as records move through it', () => {
+		const { collection, names, id } = rows(4);
+		const frozen = setFrozen(collection, 'rows', 2);
+		const moved = moveRecords(frozen, [id('r4')], id('r1'), 'before');
+		expect(names(moved).slice(0, moved.views.table.frozenRows)).toEqual(['r4', 'r1']);
+	});
+	it('inserts an empty record above or below, growing the frozen block when it lands inside', () => {
+		const { collection, names, id } = rows(3);
+		expect(names(insertRecord(collection, id('r2'), 'before'))).toEqual(['r1', '', 'r2', 'r3']);
+		expect(names(insertRecord(collection, id('r2'), 'after'))).toEqual(['r1', 'r2', '', 'r3']);
+		const frozen = setFrozen(collection, 'rows', 2);
+		expect(insertRecord(frozen, id('r1'), 'after').views.table.frozenRows).toBe(3);
+		expect(insertRecord(frozen, id('r2'), 'after').views.table.frozenRows).toBe(2);
 	});
 });

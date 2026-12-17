@@ -465,6 +465,35 @@ export function showAllHidden(collection: Collection, axis: TableAxis): Collecti
 	return { ...collection, views: { table: withoutView({ ...collection.views.table, [key]: [] }) }, updatedAt: now() };
 }
 
+/**
+ * Moves records, keeping their own order, to just before or after `targetId`.
+ * The frozen block keeps its size, so what moves into it is frozen and what
+ * moves out of it is not.
+ */
+export function moveRecords(collection: Collection, ids: readonly string[], targetId: string, side: 'before' | 'after'): Collection {
+	const moving = new Set(ids);
+	if (moving.has(targetId)) return collection;
+	const moved = collection.records.filter((record) => moving.has(record.id));
+	const rest = collection.records.filter((record) => !moving.has(record.id));
+	const at = rest.findIndex((record) => record.id === targetId);
+	if (!moved.length || at === -1) return collection;
+	const place = side === 'before' ? at : at + 1;
+	const records = [...rest.slice(0, place), ...moved, ...rest.slice(place)];
+	if (records.every((record, index) => record === collection.records[index])) return collection;
+	return { ...collection, records, updatedAt: now() };
+}
+
+/** A new, empty record just above or below another; it joins the frozen rows if it lands inside them. */
+export function insertRecord(collection: Collection, targetId: string, side: 'before' | 'after'): Collection {
+	const target = collection.records.findIndex((record) => record.id === targetId);
+	if (target === -1) return collection;
+	const record = createRecord(collection);
+	const at = side === 'before' ? target : target + 1;
+	const table = collection.views.table;
+	const views = table.frozenRows && at < table.frozenRows ? { table: { ...table, frozenRows: table.frozenRows + 1 } } : collection.views;
+	return { ...collection, records: [...collection.records.slice(0, at), record, ...collection.records.slice(at)], views, updatedAt: now() };
+}
+
 export function duplicateRecord(collection: Collection, recordId: string): Collection {
 	const source = collection.records.find((record) => record.id === recordId);
 	if (!source) return collection;

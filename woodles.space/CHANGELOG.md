@@ -18,6 +18,18 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-17
+
+- **move records, and open one to read it whole** — in `/data`, drag a
+  record by its row number to put it somewhere else (selected rows move
+  together), or press ⌥↑ / ⌥↓. a record's menu can also insert a new one
+  right above or below. dropped into another group, a record takes that
+  group's value. while a sort is on, records stay where the sort puts
+  them. **open record** (the ⤢ in its name, ⇧↵ in any cell, or its menu)
+  shows every field, hidden ones too, with room for long text; ⌘↑ / ⌘↓
+  steps to the next record in the same field. text with line breaks
+  shows ⏎ in the table and opens on enter.
+
 ## 2026-12-16
 
 - **group records in collections** — the new **group** button in `/data`

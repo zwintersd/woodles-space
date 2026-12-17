@@ -11,12 +11,13 @@
 	import OptionCell from '$lib/OptionCell.svelte';
 	import NumberCell from '$lib/NumberCell.svelte';
 	import { formatNumber, NUMBER_FORMATS, type NumberFormat } from '$lib/numberFormat';
-	import { groupRecords, queryRecords, type RecordGroup } from '$lib/viewQuery';
+	import { groupKey, groupRecords, queryRecords, type RecordGroup } from '$lib/viewQuery';
 	import { chipStyle, OPTION_SHAPES } from '$lib/multiSelect';
 	import EmptyBar from '$lib/EmptyBar.svelte';
 	import { emptyFieldIds, emptyRecordIds, removeFields, removeRecords } from '$lib/emptiness';
 	import ReferenceDialog from '$lib/ReferenceDialog.svelte';
 	import TableToolbar from '$lib/TableToolbar.svelte';
+	import RecordSheet from '$lib/RecordSheet.svelte';
 	import ScrollFrame from '$lib/ScrollFrame.svelte';
 	import { HOMESUITE_TRASH_KEY, isHomeSuiteTrashed } from '@shared/homesuiteTrash';
 	import { candidatesFor, refreshReferenceSources, shelfSource, type ReferenceCandidate } from '../../../write/src/lib/references.svelte';
@@ -24,7 +25,7 @@
 	import { findMatches, isSearchableField, matchStats, replaceMatches, type FieldTally, type FindMatch } from '$lib/findReplace';
 	import { changeFieldType, clearCells, CONVERTIBLE_TYPES, parseClipboard, pasteGrid, serializeGrid } from '$lib/paste';
 	import {
-		addField, addRecord, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
+		addField, addRecord, insertRecord, moveRecords, cloneJson, deleteField, duplicateField, duplicateRecord, exportCollections, importCollections,
 		isCollection, loadCollections, mirrorStack, setNumberFormat, setSort, setFilters, setGroup, addOption, removeOption, moveOption, cycleOptionTint, optionSwatch, removeRecord, renameField, resizeColumn, saveCollection, setCellValue, setFrozen, setHidden, showAllHidden,
 		type Collection, type CollectionField, type FieldType, type FieldValue, type FilterRule, type GroupRule, type SortRule
 	} from '$lib/collections';
@@ -41,6 +42,10 @@
 	let selectedCell = $state<{ recordId: string; fieldId: string } | null>(null);
 	/** Rows gathered by a shift-click or shift-drag, in table order; the anchor is where the gesture began. */
 	let rangeRecords = $state<string[]>([]);
+	/** The record open in the record view, and the field it opened on. */
+	let sheet = $state<{ recordId: string; fieldId?: string } | null>(null);
+	let dragRecords = $state<string[]>([]);
+	let dropAt = $state<{ recordId: string; side: 'before' | 'after' } | null>(null);
 	let rangeAnchor = $state('');
 	let rangeDragging = $state(false);
 	/** How long each row waits before its fill pours in, so a jump fills as a wave from the anchor. */
@@ -129,6 +134,11 @@
 				}
 			}
 			actions.push(...viewActions(record, field));
+			actions.push({ id: 'record:open', label: 'Open record', detail: 'Every field, with room for long text · ⇧↵', group: 'edit', run: () => openRecord(record.id, field?.id) });
+			actions.push({ id: 'record:insert-above', label: 'Insert record above', enabled: canReorder, detail: canReorder ? undefined : 'Clear the sort first', group: 'edit', run: () => run('record:insert-above') });
+			actions.push({ id: 'record:insert-below', label: 'Insert record below', enabled: canReorder, detail: canReorder ? undefined : 'Clear the sort first', group: 'edit', run: () => run('record:insert-below') });
+			actions.push({ id: 'record:move-up', label: 'Move up', enabled: canReorder, detail: canReorder ? '⌥↑ · or drag its number' : 'Clear the sort first', group: 'edit', run: () => run('record:move-up') });
+			actions.push({ id: 'record:move-down', label: 'Move down', enabled: canReorder, detail: canReorder ? '⌥↓' : 'Clear the sort first', group: 'edit', run: () => run('record:move-down') });
 			if (!record.sourceRef) actions.push({ id: 'record:duplicate', label: 'Duplicate record', group: 'edit', run: () => run('record:duplicate') });
 			actions.push({ id: 'record:delete', label: record.sourceRef ? 'Remove from collection' : 'Delete record', detail: record.sourceRef ? 'Keeps the source item' : 'Undo to restore', group: 'danger', run: () => run('record:delete') });
 		} else if (field) {
@@ -447,6 +457,110 @@
 		}
 	}
 
+	/** Records keep the order you give them; a sort shows another order, so moving waits until it is cleared. */
+	const canReorder = $derived(!collection?.views.table.sort?.length);
+
+	function openRecord(recordId: string, fieldId?: string): void {
+		if (!collection?.records.some((entry) => entry.id === recordId)) return;
+		hold(recordId);
+		selectedRecord = recordId;
+		sheet = { recordId, fieldId };
+	}
+
+	function stepRecord(by: -1 | 1, fieldId?: string): void {
+		if (!sheet) return;
+		const at = rowIndexOf.get(sheet.recordId);
+		const next = at === undefined ? undefined : visibleRecords[at + by]?.record;
+		if (!next) return;
+		selectCell(next.id, fieldId ?? sheet.fieldId ?? '');
+		if (!fieldId) selectedCell = null;
+		sheet = { recordId: next.id, fieldId: fieldId ?? sheet.fieldId };
+	}
+
+	function closeRecord(): void {
+		const was = sheet;
+		sheet = null;
+		if (was?.fieldId) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${was.recordId}:${was.fieldId}"] :is(input, button)`)?.focus());
+	}
+
+	/** Moved records take on the group they land in, when the group field is one they can hold. */
+	function joinGroup(next: Collection, ids: readonly string[], neighborId: string): Collection {
+		const field = groupField;
+		if (!field || field.sourceKey || field.primary || field.type === 'relation') return next;
+		const neighbor = next.records.find((entry) => entry.id === neighborId);
+		if (!neighbor) return next;
+		const key = groupKey(neighbor, field, displayText);
+		return ids.reduce((acc, id) => {
+			const record = acc.records.find((entry) => entry.id === id);
+			return record && groupKey(record, field, displayText) !== key ? setCellValue(acc, id, field.id, cloneJson(neighbor.values[field.id] ?? null)) : acc;
+		}, next);
+	}
+
+	function placeRecords(ids: string[], targetId: string, side: 'before' | 'after'): boolean {
+		if (!collection || !canReorder || !ids.length) return false;
+		const moved = joinGroup(moveRecords(collection, ids, targetId, side), ids, targetId);
+		if (moved === collection) return false;
+		heldRecord = null;
+		updateLibrary(moved);
+		return true;
+	}
+
+	/** Up or down past the next row on screen, so hidden and filtered-out records never make a move look stuck. */
+	function moveSelected(by: -1 | 1, fieldId?: string): void {
+		if (!collection || !selectedRecord) return;
+		if (!canReorder) { say('Records are sorted. Clear the sort to move them by hand.'); return; }
+		const ids = multiRange ? rangeRecords : [selectedRecord];
+		const places = ids.map((id) => rowIndexOf.get(id)).filter((at): at is number => at !== undefined);
+		if (!places.length) return;
+		const neighbor = visibleRecords[by < 0 ? Math.min(...places) - 1 : Math.max(...places) + 1]?.record;
+		if (!neighbor) return;
+		if (placeRecords(ids, neighbor.id, by < 0 ? 'before' : 'after') && fieldId) {
+			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${selectedRecord}:${fieldId}"] :is(input, button)`)?.focus());
+		}
+	}
+
+	function insertNear(recordId: string, side: 'before' | 'after'): void {
+		if (!collection) return;
+		if (!canReorder) { say('Records are sorted, so a new one would not stay where you put it. Clear the sort first.'); return; }
+		const before = new Set(collection.records.map((entry) => entry.id));
+		let next = insertRecord(collection, recordId, side);
+		const fresh = next.records.find((entry) => !before.has(entry.id));
+		if (!fresh) return;
+		next = joinGroup(next, [fresh.id], recordId);
+		heldRecord = next.records.find((entry) => entry.id === fresh.id) ?? null;
+		updateLibrary(next);
+		const primary = collection.fields.find((entry) => entry.primary)?.id ?? '';
+		selectedRecord = fresh.id;
+		selectedCell = { recordId: fresh.id, fieldId: primary };
+		requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${fresh.id}:${primary}"] input`)?.focus());
+	}
+
+	function startDrag(event: DragEvent, recordId: string): void {
+		if (!canReorder) { event.preventDefault(); say('Records are sorted. Clear the sort to drag them into place.'); return; }
+		dragRecords = multiRange && rangeSet.has(recordId) ? [...rangeRecords] : [recordId];
+		event.dataTransfer?.setData('text/plain', dragRecords.map((id) => primaryLabel(collection!.records.find((entry) => entry.id === id)!)).join('\n'));
+		if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+	}
+
+	function dragOver(event: DragEvent, recordId: string): void {
+		if (!dragRecords.length) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		const side = event.clientY < box.top + box.height / 2 ? 'before' : 'after';
+		dropAt = dragRecords.includes(recordId) ? null : { recordId, side };
+	}
+
+	function dropRecords(event: DragEvent): void {
+		event.preventDefault();
+		const target = dropAt, ids = dragRecords;
+		endDrag();
+		if (!target) return;
+		if (placeRecords(ids, target.recordId, target.side) && ids.length > 1) say(`Moved ${ids.length} records.`);
+	}
+
+	function endDrag(): void { dragRecords = []; dropAt = null; }
+
 	function setView(change: 'sort' | 'filters' | 'group', next: Collection): void {
 		if (!collection) return;
 		heldRecord = null;
@@ -673,6 +787,9 @@
 		}
 		else if (id === 'record:delete' && collection && selectedRecord) { updateLibrary(removeRecord(collection, selectedRecord)); selectedRecord = ''; }
 		else if (id === 'relation:remove' && collection && selectedCell) { const field = collection.fields.find((entry) => entry.id === selectedCell?.fieldId); if (field?.type === 'relation') removeRelation(selectedCell.recordId, field); }
+		else if (id === 'record:open' && selectedRecord) openRecord(selectedRecord, selectedCell?.fieldId);
+		else if ((id === 'record:insert-above' || id === 'record:insert-below') && selectedRecord) insertNear(selectedRecord, id === 'record:insert-above' ? 'before' : 'after');
+		else if ((id === 'record:move-up' || id === 'record:move-down') && selectedRecord) moveSelected(id === 'record:move-up' ? -1 : 1);
 		else if (id === 'record:duplicate' && collection && selectedRecord && !multiRange) {
 			const at = collection.records.findIndex((entry) => entry.id === selectedRecord);
 			const next = duplicateRecord(collection, selectedRecord);
@@ -1023,7 +1140,12 @@
 			{ id: 'empty:select-rows', label: `Select empty rows${emptyRows.length ? ` (${emptyRows.length})` : ''}`, enabled: emptyRows.length > 0 },
 			{ id: 'empty:delete-rows', label: `Delete empty rows${emptyRows.length ? ` (${emptyRows.length})` : ''}`, enabled: emptyRows.length > 0 },
 			{ id: 'empty:delete-fields', label: `Delete empty fields${emptyFields.length ? ` (${emptyFields.length})` : ''}`, enabled: emptyFields.length > 0 },
-		{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord && !rangeCount },
+		{ id: 'record:open', label: 'Open record', shortcut: '⇧ ↵', enabled: !!selectedRecord && !rangeCount },
+			{ id: 'record:insert-above', label: 'Insert record above', enabled: !!selectedRecord && !rangeCount && canReorder },
+			{ id: 'record:insert-below', label: 'Insert record below', enabled: !!selectedRecord && !rangeCount && canReorder },
+			{ id: 'record:move-up', label: rangeCount ? `Move ${rangeCount} records up` : 'Move record up', shortcut: '⌥ ↑', enabled: !!selectedRecord && canReorder },
+			{ id: 'record:move-down', label: rangeCount ? `Move ${rangeCount} records down` : 'Move record down', shortcut: '⌥ ↓', enabled: !!selectedRecord && canReorder },
+			{ id: 'record:duplicate', label: 'Duplicate record', enabled: !!selectedRecord && !rangeCount },
 			{ id: 'record:delete', label: rangeCount ? `Delete ${rangeCount} records` : activeRecord?.sourceRef ? 'Remove from collection' : 'Delete record', enabled: !!selectedRecord },
 			{ id: 'relation:remove', label: 'Remove reference', enabled: relationSelected() },
 			{ id: 'field:duplicate', label: 'Duplicate field', enabled: !!activeField },
@@ -1085,6 +1207,13 @@
 		if (!collection) return;
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
 		if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); addNewRecord(); return; }
+		if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); openRecord(recordId, fieldId); return; }
+		if (event.altKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+			event.preventDefault();
+			if (!rangeSet.has(recordId)) { rangeRecords = []; selectedRecord = recordId; }
+			moveSelected(event.key === 'ArrowUp' ? -1 : 1, fieldId);
+			return;
+		}
 		let nextRow = rowIndex, nextCol = colIndex;
 		const rows = visibleRecords.map(({ record }) => record);
 		if (event.key === 'ArrowDown') nextRow = Math.min(rows.length - 1, rowIndex + 1);
@@ -1272,10 +1401,10 @@
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && collection && !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]'))) {
 			event.preventDefault(); event.shiftKey ? redo() : undo(); return;
 		}
-		if (event.key === 'F2' && collection) { event.preventDefault(); addFieldOpen = true; }
+		if (event.key === 'F2' && collection && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); addFieldOpen = true; }
 		if ((event.key === 'Delete' || event.key === 'Backspace') && collection && selectedRecord) {
 			const target = event.target as HTMLElement | null;
-			if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+			if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
 			event.preventDefault();
 			// A key pressed in a cell clears that cell; only a selected row, by its number, deletes the record.
 			const cell = target?.closest<HTMLElement>('td[data-cell]');
@@ -1306,11 +1435,24 @@
 		class:empty-row={emptyRowSet.has(record.id)}
 		class:range-head={multiRange && selectedRecord === record.id}
 		class:frozen-edge={frozenRecords.at(-1)?.record.id === record.id}
+		class:dragging={dragRecords.includes(record.id)}
+		class:drop-before={dropAt?.recordId === record.id && dropAt.side === 'before'}
+		class:drop-after={dropAt?.recordId === record.id && dropAt.side === 'after'}
 		style={`--wave:${rangeWave[record.id] ?? 0}ms`}
 		data-record={record.id}
+		ondragover={(event) => dragOver(event, record.id)}
+		ondrop={dropRecords}
 	>
 		<td class="row-number">
-			<button aria-label={`Select ${primaryLabel(record)}`} onclick={() => selectRecord(record.id)}>{number}</button>
+			<button
+				aria-label={`Select ${primaryLabel(record)}`}
+				title={canReorder ? 'Select · drag to move' : undefined}
+				draggable={canReorder}
+				class:grabbable={canReorder}
+				onclick={() => selectRecord(record.id)}
+				ondragstart={(event) => startDrag(event, record.id)}
+				ondragend={endDrag}
+			>{number}</button>
 		</td>
 		{#each visibleFields as field, colIndex (field.id)}
 			{@const value = fieldValue(record, field)}
@@ -1333,15 +1475,18 @@
 						{referenceLabel(record.sourceRef)}{#if !sourceCandidate(record.sourceRef)} <span class="cold">cold</span>{/if}
 					</button>
 				{:else if field.type === 'text' || field.type === 'url'}
+					{@const lines = typeof value === 'string' && value.includes('\n')}
 					<input
 						aria-label={cellLabel(field, record)}
-						value={typeof value === 'string' ? value : ''}
+						value={typeof value === 'string' ? (lines ? value.replace(/\s*\n\s*/g, ' ⏎ ') : value) : ''}
 						placeholder={field.primary ? 'Name this record' : '—'}
-						readonly={!!field.sourceKey}
-						title={field.sourceKey ? 'Synced from its source app' : undefined}
+						readonly={!!field.sourceKey || lines}
+						class:multiline={lines}
+						title={field.sourceKey ? 'Synced from its source app' : lines ? 'Several lines · Enter or double-click to open' : undefined}
 						onfocus={() => selectCell(record.id, field.id)}
 						oninput={(event) => setText(record.id, field.id, event.currentTarget.value)}
-						{onkeydown}
+						ondblclick={() => { if (lines) openRecord(record.id, field.id); }}
+						onkeydown={(event) => { if (lines && event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey) { event.preventDefault(); openRecord(record.id, field.id); return; } onkeydown(event); }}
 					/>
 					{#if field.type === 'url' && typeof value === 'string' && value}
 						<a class="url-open" href={value} target="_blank" rel="noreferrer" aria-label={`Open ${value}`} onclick={(event) => event.stopPropagation()}>↗</a>
@@ -1395,6 +1540,11 @@
 							<button class="remove-reference" aria-label="Remove reference" title="Remove reference" onclick={(event) => { event.stopPropagation(); selectCell(record.id, field.id); removeRelation(record.id, field); }}>×</button>
 						{/if}
 					</div>
+				{/if}
+				{#if field.primary}
+					<button class="row-open" aria-label={`Open ${primaryLabel(record) || 'record'}`} title="Open record (⇧↵)" onclick={(event) => { event.stopPropagation(); openRecord(record.id, field.id); }}>
+						<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1.5h3.5V5M10.5 1.5 6.5 5.5M5 10.5H1.5V7M1.5 10.5l4-4" /></svg>
+					</button>
 				{/if}
 			</td>
 		{/each}
@@ -1531,6 +1681,27 @@
 		</ScrollFrame>
 		{#if addFieldOpen}
 			<FieldDialog onCreate={createField} onClose={() => { addFieldOpen = false; }} />
+		{/if}
+		{#if sheet}
+			{@const open = collection.records.find((entry) => entry.id === sheet?.recordId)}
+			{#if open}
+				<RecordSheet
+					record={open}
+					fields={orderedFields}
+					hidden={hiddenFieldIds}
+					title={primaryLabel(open)}
+					place={rowIndexOf.has(open.id) ? { index: rowIndexOf.get(open.id)!, total: visibleRecords.length } : null}
+					focusField={sheet.fieldId}
+					textOf={(field) => displayText(open, field)}
+					onText={(fieldId, value) => setText(open.id, fieldId, value)}
+					onNumber={(field, value) => setNumber(open.id, field, value)}
+					onValue={(field, value) => mutateCell(open.id, field, value)}
+					onCreateOption={(field, label) => createOption(open.id, field, label)}
+					onRelation={(field) => openRelationPicker(open.id, field.id)}
+					onStep={stepRecord}
+					onClose={closeRecord}
+				/>
+			{/if}
 		{/if}
 		{#if pickerFor}
 			<ReferenceDialog
