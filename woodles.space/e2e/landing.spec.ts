@@ -123,6 +123,25 @@ test('the default desktop is banded, and a moved icon takes its band label with 
 	await expect(page.locator('.band-label:text-is("tend")')).toBeVisible();
 });
 
+test('the prime counter steps back and forth by hand while paused', async ({ page }) => {
+	await page.addInitScript(() => {
+		localStorage.setItem('woodles-widgets', JSON.stringify([{ id: 'p', type: 'primes', x: 500, y: 80, data: { n: 1, found: 0, lastPrime: null, recent: [], running: false, mode: 'ambient' } }]));
+	});
+	await page.goto('/');
+	const widget = page.locator('.dw-primes');
+	await expect(widget.locator('.pc-back')).toBeDisabled();
+	for (let i = 0; i < 12; i++) await widget.locator('.pc-fwd').click();
+	await expect(widget.locator('.pc-n')).toHaveText('13');
+	await expect(widget.locator('.pc-found')).toContainText('6 found');
+	for (let i = 0; i < 4; i++) await widget.locator('.pc-back').click();
+	await expect(widget.locator('.pc-n')).toHaveText('9');
+	await expect(widget.locator('.pc-found')).toContainText('4 found · largest 7');
+	await expect(widget.locator('.pc-ambient .pc-bead')).toHaveText(['2', '3', '5', '7']);
+	await widget.locator('.pc-toggle').click();
+	await expect(widget.locator('.pc-back')).toBeDisabled();
+	await expect(widget.locator('.pc-fwd')).toBeDisabled();
+});
+
 test('the homesuite widget lists what HomeSuite last showed, each a way back in', async ({ page }) => {
 	await page.addInitScript(() => {
 		localStorage.setItem('woodles-widgets', JSON.stringify([{ id: 'hs', type: 'homesuite', x: 500, y: 80, data: {} }]));
