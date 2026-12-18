@@ -20,6 +20,10 @@ so it's not easy to forget.
 
 ## 2026-12-18
 
+- **prime counter steps by hand** — while the count is paused, ‹ and › on
+  either side of the number step it down or up by one. the found count and
+  the bead trail follow, and both buttons rest while it's running.
+
 - **quieter hints across the apps** — helper copy that restated the obvious
   or explained the build is cut or shortened, and the boxes, banners and
   ornaments around it are gone. the thinking about empty board is one plain

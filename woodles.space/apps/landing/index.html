@@ -803,6 +803,23 @@
       font-size: 2.3rem; font-weight: 300;
       color: var(--text); line-height: 1;
     }
+    .pc-stepper { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; }
+    .pc-stepper .pc-n { flex: 1; min-width: 0; }
+    .pc-step {
+      flex: none;
+      width: 1.7rem; height: 1.7rem;
+      border: 1px solid var(--rule);
+      border-radius: calc(999px * var(--desk-round));
+      background: transparent;
+      color: var(--accent-strong);
+      font-family: var(--desk-ui);
+      font-size: 1rem; line-height: 1;
+      padding: 0 0 0.1rem;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+    .pc-step:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 24%, transparent); border-color: var(--accent-strong); }
+    .pc-step:disabled { opacity: 0.3; cursor: default; color: var(--desk-muted); }
     .pc-n.pc-pulse { animation: pc-pulse 0.8s ease; }
     @keyframes pc-pulse {
       0%   { color: var(--accent-strong); transform: scale(1.2); }
@@ -4629,7 +4646,11 @@
               '<button type="button" class="pc-mode-btn" data-mode="game">recite</button>' +
             '</div>' +
             '<div class="pc-ambient">' +
-              '<p class="pc-n"></p>' +
+              '<div class="pc-stepper">' +
+                '<button type="button" class="pc-step pc-back" aria-label="Previous number">&lsaquo;</button>' +
+                '<p class="pc-n"></p>' +
+                '<button type="button" class="pc-step pc-fwd" aria-label="Next number">&rsaquo;</button>' +
+              '</div>' +
               '<p class="pc-factors"></p>' +
               '<div class="pc-trail"></div>' +
               '<p class="pc-found"></p>' +
@@ -4653,6 +4674,8 @@
           const trail = el.querySelector('.pc-ambient .pc-trail');
           const foundEl = el.querySelector('.pc-found');
           const toggle = el.querySelector('.pc-toggle');
+          const backBtn = el.querySelector('.pc-back');
+          const fwdBtn = el.querySelector('.pc-fwd');
           const restart = el.querySelector('.pc-restart');
           const modeBtns = el.querySelectorAll('.pc-mode-btn');
           const ambientView = el.querySelector('.pc-ambient');
@@ -4705,6 +4728,35 @@
               : 'counting begins at 2&hellip;';
           };
           const renderToggle = () => { toggle.textContent = w.data.running ? 'pause' : 'resume'; };
+          /* stepping is for a paused count; 1 is the floor */
+          const renderStep = () => {
+            backBtn.disabled = w.data.running || w.data.n <= 1;
+            fwdBtn.disabled = w.data.running;
+          };
+          /* found is the number of primes up to n, so a step down can just undo one */
+          const stepBy = dir => {
+            if (w.data.running) return;
+            if (dir < 0) {
+              if (w.data.n <= 1) return;
+              if (isPrime(w.data.n)) w.data.found = Math.max(0, w.data.found - 1);
+              w.data.n -= 1;
+              const recent = [];
+              for (let c = w.data.n; c >= 2 && recent.length < 6; c -= 1) if (isPrime(c)) recent.unshift(c);
+              w.data.recent = recent;
+              w.data.lastPrime = recent.length ? recent[recent.length - 1] : null;
+            } else {
+              w.data.n += 1;
+              if (isPrime(w.data.n)) {
+                w.data.found += 1;
+                w.data.lastPrime = w.data.n;
+                w.data.recent.push(w.data.n);
+                if (w.data.recent.length > 6) w.data.recent.shift();
+              }
+            }
+            renderN(dir > 0 && isPrime(w.data.n));
+            renderFactors(); renderTrail(); renderFound(); renderStep();
+            saveWidgets();
+          };
 
           const renderGameTrail = () => {
             gameTrail.innerHTML = w.data.game.recited.slice(-8)
@@ -4738,7 +4790,7 @@
             gameView.classList.add(cls);
           }
 
-          renderN(false); renderFactors(); renderTrail(); renderFound(); renderToggle();
+          renderN(false); renderFactors(); renderTrail(); renderFound(); renderToggle(); renderStep();
           renderMode(); renderGameTrail(); renderPrompt(); renderGameStats();
 
           primeTimers[w.id] = setInterval(() => {
@@ -4761,15 +4813,19 @@
             w.data.running = !w.data.running;
             renderToggle();
             renderFactors();
+            renderStep();
             saveWidgets();
           });
+
+          backBtn.addEventListener('click', () => stepBy(-1));
+          fwdBtn.addEventListener('click', () => stepBy(1));
 
           restart.addEventListener('click', () => {
             w.data.n = 1;
             w.data.found = 0;
             w.data.lastPrime = null;
             w.data.recent = [];
-            renderN(false); renderFactors(); renderTrail(); renderFound();
+            renderN(false); renderFactors(); renderTrail(); renderFound(); renderStep();
             saveWidgets();
           });
 
