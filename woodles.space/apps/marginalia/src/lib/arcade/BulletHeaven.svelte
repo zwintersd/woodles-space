@@ -531,7 +531,7 @@
 	</SvgArena>
 
 	<p class="heaven-note">
-		Survive {ROUND_SECONDS} seconds. The dot fires on its own, because sometimes mercy is automation.
+		Survive {ROUND_SECONDS} seconds. The dot fires on its own.
 	</p>
 </div>
 

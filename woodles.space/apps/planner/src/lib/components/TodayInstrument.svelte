@@ -289,9 +289,6 @@
 				</button>
 			{/each}
 		</div>
-		<p class="ledger-footnote">
-			Blank intervals have no record. Paper entries and recalled stretches are labeled by source.
-		</p>
 	</section>
 	</details>
 </section>
@@ -676,13 +673,6 @@
 		color: rgba(68, 54, 91, 0.25);
 	}
 
-	.ledger-footnote {
-		padding: 0.75rem 1.1rem;
-		color: var(--car-ink-soft);
-		font-family: var(--car-body);
-		font-size: 0.65rem;
-		font-style: italic;
-	}
 
 	.print-sheet {
 		display: none;

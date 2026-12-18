@@ -188,17 +188,17 @@
       <a href="/" class="world-link" aria-label="Back to woodles.space">·space</a>
       <button type="button" class="brand" onclick={() => { if (shelf()) filter = 'all'; }}>
         <span class="brand-rose" aria-hidden="true"><svg viewBox="34 28.5 80 80" focusable="false"><path d="M94 35a37 37 0 1 0 13 57 32 32 0 0 1-13-57Z" fill="#87314a" stroke="#2a1d2e" stroke-width="5" stroke-linejoin="round" /><path d="m99 52 3.6 9.4 9.4 3.6-9.4 3.6-3.6 9.4-3.6-9.4-9.4-3.6 9.4-3.6Z" fill="#d4a347" stroke="#2a1d2e" stroke-width="2.5" stroke-linejoin="round" /></svg></span>
-        <span><strong>Mycelium</strong><small>people & the threads between</small></span>
+        <span><strong>Mycelium</strong></span>
       </button>
     </div>
     <nav class="section-nav" aria-label="Mycelium shelves">
-      <button type="button" style:--jewel="var(--car-glass-amethyst)" class:active={onShelf && filter === 'all'} aria-current={onShelf && filter === 'all' ? 'page' : undefined} onclick={() => { if (shelf()) filter = 'all'; }}><span>All people</span><small>the shelf · {people.length}</small></button>
-      <button type="button" style:--jewel="var(--car-glass-rose)" class:active={onShelf && filter === 'favorites'} aria-current={onShelf && filter === 'favorites' ? 'page' : undefined} onclick={() => { if (shelf()) filter = 'favorites'; }}><span>Favorites</span><small>kept close · {favorites}</small></button>
-      <button type="button" style:--jewel="var(--car-glass-teal)" class:active={creating} aria-current={creating ? 'page' : undefined} disabled={storageBlocked} onclick={newPerson}><span>New person</span><small>make a card</small></button>
+      <button type="button" style:--jewel="var(--car-glass-amethyst)" class:active={onShelf && filter === 'all'} aria-current={onShelf && filter === 'all' ? 'page' : undefined} onclick={() => { if (shelf()) filter = 'all'; }}><span>All people</span></button>
+      <button type="button" style:--jewel="var(--car-glass-rose)" class:active={onShelf && filter === 'favorites'} aria-current={onShelf && filter === 'favorites' ? 'page' : undefined} onclick={() => { if (shelf()) filter = 'favorites'; }}><span>Favorites</span></button>
+      <button type="button" style:--jewel="var(--car-glass-teal)" class:active={creating} aria-current={creating ? 'page' : undefined} disabled={storageBlocked} onclick={newPerson}><span>New person</span></button>
     </nav>
-    <p class="storage-readout" class:trouble={!!issue}>
+    <p class="storage-readout" class:trouble={!!issue} title={issue ? undefined : 'Contacts are kept in this browser.'}>
       <i aria-hidden="true"></i>
-      <span><small>contacts</small><strong>{issue ? 'check the message' : 'this browser'}</strong></span>
+      {#if issue}<span><strong>check the message</strong></span>{:else}<span class="visually-hidden">contacts are kept in this browser</span>{/if}
     </p>
   </header>
   <input hidden tabindex="-1" type="file" accept="application/json,.json" aria-label="Import Mycelium backup" bind:this={importInput} onchange={importBackup} />
@@ -209,11 +209,11 @@
     {#if editing && draft}
       <form class="workshop" onsubmit={save}>
         <header class="workshop-header">
-          <div><p class="eyebrow">the contact workshop</p><h1>{creating ? 'a new person' : draft.name || 'edit person'}</h1></div>
+          <div><h1>{creating ? 'a new person' : draft.name || 'edit person'}</h1></div>
           <div class="actions"><button type="button" class="chip" onclick={cancelEdit}>cancel</button><button class="primary" type="submit" disabled={portraitBusy}>save contact</button></div>
         </header>
         <div class="workshop-body">
-          <div class="preview-stage"><div class="preview-card"><PersonCard person={draft} preview={!still} /></div><p class="preview-caption">3 : 4 · a person, in a little frame</p></div>
+          <div class="preview-stage"><div class="preview-card"><PersonCard person={draft} preview={!still} /></div></div>
           <section class="editor-panel sheet" aria-label="Contact editor">
             <div class="tabs" role="tablist" aria-label="Contact workshop">
               <button id="details-tab" type="button" role="tab" tabindex={tab === 'details' ? 0 : -1} aria-selected={tab === 'details'} aria-controls="details-panel" onkeydown={tabKey} onclick={() => tab = 'details'}>the person</button>
@@ -231,7 +231,7 @@
                 <ContactChannels title="Link" type="url" items={draft.links} onchange={(items) => { if (draft) draft.links = items; }} />
                 <label>Circles <input value={draft.tags.join(', ')} onchange={(e) => { if (draft) draft.tags = [...new Set(e.currentTarget.value.split(',').map((tag) => tag.trim()).filter(Boolean))]; }} placeholder="friends, family, the garden club" /><span class="field-hint">Separate with commas.</span></label>
                 <label class="checkbox"><input type="checkbox" bind:checked={draft.favorite} /> keep in favorites</label>
-                <label>Notes <textarea rows="5" maxlength="20000" bind:value={draft.notes} placeholder="the little things you want to remember"></textarea><span class="field-hint">Cards and reference pickers leave notes tucked away. Connected Data collections can include them.</span></label>
+                <label title="Cards and reference pickers keep notes tucked away. Connected Data collections can include them.">Notes <textarea rows="5" maxlength="20000" bind:value={draft.notes} placeholder="the little things you want to remember"></textarea></label>
               </div>
             {:else}
               <div class="editor-fields" id="appearance-panel" role="tabpanel" aria-labelledby="appearance-tab"><AppearancePanel style={draft.cardStyle} onchange={(style) => { if (draft) draft.cardStyle = style; }} /></div>
@@ -245,7 +245,7 @@
         <div class="detail-body">
           <div class="preview-stage"><div class="preview-card"><PersonCard person={selected} preview={!still} /></div></div>
           <section class="contact-info sheet" aria-label="Contact details">
-            <p class="eyebrow">one of your people</p><h1>{selected.name}</h1>
+            <h1>{selected.name}</h1>
             {#if selected.pronouns}<p class="pronouns">{selected.pronouns}</p>{/if}
             {#if selected.role || selected.organization}<p class="role-line">{[selected.role, selected.organization].filter(Boolean).join(' · ')}</p>{/if}
             <dl>
@@ -257,9 +257,8 @@
             </dl>
             {#if selected.tags.length}<div class="tag-list">{#each selected.tags as tag}<span class="tag">{tag}</span>{/each}</div>{/if}
             {#if selected.notes}<div class="contact-notes"><h2>little things to remember</h2><p>{selected.notes}</p></div>{/if}
-            <div class="connection-actions"><button class="chip" onclick={() => copy('link', selected!)}>⎘ copy contact link</button><button class="chip" onclick={() => copy('reference', selected!)}>⎘ copy Woodles reference</button></div>
-            <p class="field-hint">Find this person in Write’s # picker or a connected Data collection. Changes to the contact stay here.</p>
-            <button class="delete-button" onclick={() => deleteOpen = true}>delete contact…</button>
+            <div class="connection-actions"><button class="chip" onclick={() => copy('link', selected!)}>⎘ copy contact link</button><button class="chip" title="Find this person in Write’s # picker or a connected Data collection." onclick={() => copy('reference', selected!)}>⎘ copy Woodles reference</button></div>
+                        <button class="delete-button" onclick={() => deleteOpen = true}>delete contact…</button>
           </section>
         </div>
       </div>
@@ -267,7 +266,7 @@
       <div class="empty"><span class="empty-glyph" aria-hidden="true"></span><h1>This card isn’t on this shelf.</h1><p>The person may have been deleted, or saved in another browser.<br />A contact link opens a local record.</p><button class="primary" onclick={shelf}>back to people</button></div>
     {:else}
       <section class="collection">
-        <header class="shelf-head"><div class="title-row"><div><p class="eyebrow">the threads between us</p><h1>the people shelf</h1><p class="lede">A little card for every person in your world.</p></div><button class="primary" disabled={storageBlocked} onclick={newPerson}>＋ new person</button></div>{#if !storageBlocked}<p class="census"><span>people</span> <strong>{people.length}</strong><i></i><span>favorites</span> <strong>{favorites}</strong><i></i><span>circles</span> <strong>{tags.length}</strong></p>{/if}</header>
+        <header class="shelf-head"><div class="title-row"><div><h1>the people shelf</h1></div><button class="primary" disabled={storageBlocked} onclick={newPerson}>＋ new person</button></div>{#if !storageBlocked && people.length}<p class="census"><span>people</span> <strong>{people.length}</strong><i></i><span>favorites</span> <strong>{favorites}</strong><i></i><span>circles</span> <strong>{tags.length}</strong></p>{/if}</header>
         {#if storageBlocked}
           <div class="empty"><span class="empty-glyph" aria-hidden="true"></span><h2>The shelf couldn’t be opened.</h2><p>Your saved contacts have been kept.<br />Mycelium won’t write over unreadable data.</p><button class="chip" onclick={refresh}>try reading the shelf again</button></div>
         {:else if people.length}
@@ -290,7 +289,7 @@
             </div>
           {:else}<div class="empty"><h2>No threads found here.</h2><p>Try another name, address, or circle.</p><button class="chip" onclick={() => { query = ''; filter = 'all'; }}>show everyone</button></div>{/if}
         {:else if ready}
-          <div class="empty first-person"><div class="empty-card" aria-hidden="true"><span class="empty-mark"><CelestialMark /></span><div class="empty-initial">?</div><i>a familiar face goes here</i><div class="empty-rule"></div><small>one person · many little threads</small></div><h2>Every little world starts with someone.</h2><p>A face, a name, the things you want to remember.<br />Give your people a place on the shelf.</p><button class="primary" onclick={newPerson}>＋ make the first card</button></div>
+          <div class="empty first-person"><div class="empty-card" aria-hidden="true"><span class="empty-mark"><CelestialMark /></span><div class="empty-initial">?</div></div><h2>Every little world starts with someone.</h2><button class="primary" onclick={newPerson}>＋ make the first card</button></div>
         {/if}
       </section>
     {/if}
@@ -316,7 +315,6 @@
     <label class="checkbox"><input type="checkbox" bind:checked={calm} onchange={preferences} /> calm the backdrop</label>
     <label class="checkbox"><input type="checkbox" bind:checked={still} onchange={preferences} /> still the cards</label>
     <label class="checkbox"><input type="checkbox" bind:checked={compact} onchange={preferences} /> smaller shelf cards</label>
-    <p class="field-hint">Your browser’s reduced motion preference is always respected.</p>
     <button class="primary" onclick={() => comfort = false}>settled</button>
   </div></div>
 {/if}

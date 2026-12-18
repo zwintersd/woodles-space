@@ -197,8 +197,7 @@
 	<header class="mode-head">
 		<h2>the world</h2>
 		<p class="mode-sub">
-			she wrote one condition. the world answered with dozens of things. it goes
-			on living whether or not she is looking — but it shows her more when she does.
+			it goes on living whether or not she is looking.
 		</p>
 	</header>
 

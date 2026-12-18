@@ -84,8 +84,7 @@
 						(o) => o.kind === option.kind
 					).length}{#if count}<p>{option.shortLabel} · {count}</p>{/if}{/each}
 				<p class="wb-note">
-					Counts describe recorded moments, not the proportion of your day. Recalled stretches count
-					as one record.
+					Counts are records, not time.
 				</p>
 			</section>
 			<section class="wb-card">
@@ -113,8 +112,7 @@
 								).length}
 							</p>{/each}
 						<p class="wb-note">
-							These days have a saved reference to the same day shape. Activities and recording coverage
-							may differ.
+							Same shape; activities may differ.
 						</p>{/if}
 				</section>{/if}
 		</aside>
@@ -139,10 +137,6 @@
 								>{/each}</tbody
 						>
 					</table>{:else}<p>No observations for this day.</p>{/if}
-				<p class="wb-note">
-					Unrecorded intervals are not shown. Planned labels reflect what was saved with each
-					observation.
-				</p>
 			</article>
 			<form
 				class="wb-card wb-paper"

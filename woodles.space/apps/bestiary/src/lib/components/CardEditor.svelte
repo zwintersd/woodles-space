@@ -534,12 +534,9 @@
 									step="0.05"
 									value={scale}
 									oninput={(e) => setSizeScale(e.currentTarget.valueAsNumber)}
+									title="how big this sprite reads against the others; the card itself is unaffected"
 								/>
 							</label>
-							<p class="hint-note">
-								tunes how big this sprite reads against the others — handy since some art comes in
-								at 256px and some at 512px. the card itself is unaffected.
-							</p>
 						{/if}
 					</fieldset>
 				{:else if section === 'lore'}

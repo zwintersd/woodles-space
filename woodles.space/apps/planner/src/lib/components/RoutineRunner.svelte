@@ -12,8 +12,5 @@
 			><input type="checkbox" value={step.id} bind:group={checked} /><span>{step.label}</span
 			></label
 		>{/each}
-	<button type="button" onclick={() => (checked = [])}>Reset checklist</button>
-	<p class="wb-note">
-		Checks are for this use only. They do not record independence or change which steps are shown.
-	</p>
+	<button type="button" title="Checks are for this use only; nothing is recorded." onclick={() => (checked = [])}>Reset checklist</button>
 </div>

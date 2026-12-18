@@ -140,7 +140,7 @@
 		</form>
 	{/if}
 	<p role="status">{notice}</p>
-	<p class="wb-note">Commitments and daily activities are added separately, so avoid copying them into a day shape. Weekday defaults apply to days you have not customized. Today lets you change a single date without changing the template.</p>
+	<p class="wb-note">Commitments are added separately; leave them out of the day shape.</p>
 	<!-- Weekday tiles -->
 	<div class="weekday-row">
 		{#each WEEKDAY_ORDER as dow, i}

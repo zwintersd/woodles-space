@@ -33,7 +33,6 @@
 			</div><span aria-hidden="true">↗</span>
 		</button>
 	{:else}<p class="empty">{observations.length ? 'No matching moments.' : 'Saved moments will appear here.'}</p>{/each}</div>
-	<small class="footnote">Only recorded answers are shown. Missing ratings are not filled in.</small>
 </details>
 
 <style>
@@ -56,6 +55,5 @@
 	.moment > div { flex: 1; min-width: 0; display: grid; gap: .25rem; overflow-wrap: anywhere; }
 	time { font: .7rem var(--car-mono); }
 	.label { border-left: 3px solid var(--label-color); padding-left: .4rem; font-size: .7rem; }
-	.footnote { display: block; margin-top: .6rem; }
 	:focus-visible { outline: 2px solid var(--car-pink); outline-offset: 2px; }
 </style>

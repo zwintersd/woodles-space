@@ -20,27 +20,14 @@
 			<span class="mark-glyph">∴</span>
 		</div>
 
-		<p class="welcome-stamp" aria-hidden="true">
-			<span class="stamp-line"></span>
-			<span class="stamp-text">a planner · est. the present moment</span>
-			<span class="stamp-line"></span>
-		</p>
-
 		<h1 class="welcome-heading">
 			{savedStep ? 'Your week is already taking shape.' : WELCOME.heading}
 		</h1>
 		<p class="welcome-sub">
 			{savedStep
-				? `You left off at question ${savedStep} of six. Nothing you entered has been lost.`
+				? `You left off at question ${savedStep} of six. Your answers are saved.`
 				: WELCOME.subheading}
 		</p>
-
-		<!-- Inner rule — narrower -->
-		<div class="welcome-rule" aria-hidden="true">
-			<span class="rule-line"></span>
-			<span class="rule-dot">∽</span>
-			<span class="rule-line"></span>
-		</div>
 
 		<div class="welcome-actions">
 			<button
@@ -59,14 +46,6 @@
 				{savedStep ? 'open planner for now' : 'open planner now'}
 			</button>
 		</div>
-
-		<p class="welcome-foot">
-			{savedStep ? 'your answers are saved as you go' : 'quick-start available'}
-			<span class="foot-sep">·</span>
-			{savedStep ? 'you can finish later' : 'six small questions'}
-			<span class="foot-sep">·</span>
-			revisable any time
-		</p>
 	</div>
 </div>
 
@@ -153,28 +132,6 @@
 		50%      { opacity: 1;   transform: translateY(-2px); }
 	}
 
-	/* ── stamp line ───────────────────────────────────────────────── */
-	.welcome-stamp {
-		display: flex;
-		align-items: center;
-		gap: 0.7rem;
-		font-family: var(--pl-font-mono);
-		font-size: 0.55rem;
-		letter-spacing: 0.22em;
-		text-transform: uppercase;
-		color: var(--p-muted);
-		opacity: 0.55;
-	}
-
-	.stamp-line {
-		width: 1.4rem;
-		height: 1px;
-		background: var(--p-muted);
-		opacity: 0.45;
-	}
-
-	.stamp-text { white-space: nowrap; }
-
 	/* ── headings ─────────────────────────────────────────────────── */
 	.welcome-heading {
 		font-family: var(--pl-font-optical);
@@ -194,29 +151,6 @@
 		line-height: 1.55;
 		color: var(--p-muted);
 		opacity: 0.85;
-	}
-
-	.welcome-rule {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		width: 100%;
-		max-width: 18rem;
-		margin: 0.5rem 0 0.25rem;
-	}
-
-	.rule-line {
-		flex: 1;
-		height: 1px;
-		background: var(--p-border);
-	}
-
-	.rule-dot {
-		font-family: var(--pl-font-fell);
-		color: var(--p-accent);
-		opacity: 0.7;
-		font-size: 0.95rem;
-		line-height: 1;
 	}
 
 	/* ── CTA ──────────────────────────────────────────────────────── */
@@ -277,23 +211,4 @@
 		background: var(--p-surface);
 	}
 
-	.welcome-foot {
-		font-family: var(--pl-font-mono);
-		font-size: 0.6rem;
-		letter-spacing: 0.15em;
-		text-transform: lowercase;
-		color: var(--p-muted);
-		opacity: 0.5;
-		margin-top: 0.6rem;
-		display: inline-flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.5rem;
-	}
-
-	.foot-sep {
-		font-family: var(--pl-font-fell);
-		color: var(--p-accent);
-		opacity: 0.6;
-	}
 </style>

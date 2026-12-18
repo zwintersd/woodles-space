@@ -29,7 +29,6 @@
       <a href="/hygge/motion">motion</a><span aria-hidden="true">·</span>
       <span aria-current="page">picture motion</span>
     </nav>
-    <div class="topbar-note">private · local · yours</div>
   </header>
 
   <main class="page-shell" id="bench" tabindex="-1">
@@ -39,7 +38,7 @@
         <h1>make your picture<br />move.</h1>
       </div>
       <div class="intro-copy">
-        <p>Bring in a picture, choose the pieces you care about, then stack a few simple motions. The exact details are always there when you want them.</p>
+        <p>Bring in a picture, choose the pieces, then stack a few simple motions.</p>
         <p class="privacy-line"><span aria-hidden="true"></span>Your picture stays in this browser tab. Nothing is saved unless you download it.</p>
       </div>
     </header>
@@ -274,15 +273,7 @@
             <ol id="render-plan"><li>Load a recipe to see its ordered render plan.</li></ol>
             <label for="render-command">Local draft render command</label>
             <textarea id="render-command" aria-label="Local draft render command" rows="3" readonly></textarea>
-            <button type="button" class="button" id="copy-render-command">Copy render command</button>
-            <div class="handoff-note">
-              <strong>Files stay visible.</strong>
-              <p>Place the downloaded JSON and SVG at the recipe and source paths shown above before running the helper. It renders ignored local draft files only.</p>
-            </div>
-            <div class="boundary-note">
-              <strong>Workshop boundary</strong>
-              <p>A browser preview is not a catalog study, an Arcade asset, or a promotion decision. Those remain separate, explicit steps.</p>
-            </div>
+            <button type="button" class="button" id="copy-render-command" title="Place the downloaded JSON and SVG at the paths above before running it.">Copy render command</button>
           </aside>
         </section>
       </div>

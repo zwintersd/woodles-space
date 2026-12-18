@@ -107,7 +107,6 @@
 			</div>
 			<div class="arcade-title-row">
 				<h2 class="arcade-title">The Arcade</h2>
-				<p class="arcade-sub">side games & small diversions</p>
 			</div>
 		</header>
 	{/if}
@@ -197,10 +196,7 @@
 	{/if}
 
 	<p class="arcade-note">
-		More games are written as the study grows. Play unlocks small rewards — insight —
-		that drift back into the main book. When a pet from the bestiary is looking on, its
-		stats can quietly change how a game plays; the small perk row under the score
-		explains what's active.
+		Play earns a little insight for the main book.
 	</p>
 </div>
 
@@ -264,13 +260,6 @@
 		color: var(--sol-base01);
 		margin: 0 0 0.2rem;
 		letter-spacing: 0.01em;
-	}
-	.arcade-sub {
-		font-family: var(--font-body);
-		font-style: italic;
-		font-size: 0.88rem;
-		color: var(--sol-base1);
-		margin: 0;
 	}
 
 	/* ── game grid ──────────────────────────────────────────────────────── */
@@ -557,7 +546,6 @@
 		text-align: center;
 		padding: 0.9rem 1.4rem;
 		margin: 0;
-		border-top: 1px solid var(--sol-base2);
 	}
 	@media (max-width: 560px) {
 		.active-head {

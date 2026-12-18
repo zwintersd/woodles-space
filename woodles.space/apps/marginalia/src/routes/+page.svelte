@@ -314,28 +314,18 @@
 		<main>
 			{#if !book.bookOpen}
 				<section class="study">
-					<p class="kicker">the witch's book — working title</p>
 					<h1>the study</h1>
 					<p class="intro">
 						A lonely witch on an empty planet. Her name is Brianna. She does not
 						know why she is here, only that she has a Book, and that the Book lets
 						her write worlds into being.
 					</p>
-					<p class="intro muted">
-						This is the foundation of a larger game. The Book opens onto two modes
-						— the Web, where she writes conditions, and the World, where she
-						watches what they become.
-					</p>
-					<p class="save-note">
-						This is a game about witnessing, not winning — it saves in your browser as
-						you go. No account needed; export a save from the menu any time to keep
-						it, or carry it to another device.
-					</p>
 					<div class="title-plate">
 						<span class="title-name">{currentTitle.name}</span>
 						<span class="title-note">{currentTitle.earnedNote}</span>
 					</div>
 					<button class="open-book" onclick={() => book.openBook()}>— open the Book —</button>
+					<p class="save-note">saves in this browser as you go · export from the menu to keep it</p>
 				</section>
 			{:else}
 				<section class="open">
@@ -395,8 +385,7 @@
 					reading alongside Brianna {readingOpen ? '−' : '+'}
 				</button>
 				<p class="side-note">
-					While she watches her world, you can read one of your own. A quiet side
-					room — the timer follows your cursor; finished stars hang in the margin.
+					Read one of your own while she watches.
 				</p>
 				{#if readingOpen}
 					<ReadingRoom />
@@ -408,8 +397,7 @@
 			<section class="side" id="arcade-room">
 				<a class="side-toggle side-link" href="/marginalia/arcade">the arcade ↗</a>
 				<p class="side-note">
-					Small games tucked into a corner of the study, now with an active
-					Bestiary companion sitting beside the cabinet.
+					Small games in a corner of the study.
 				</p>
 			</section>
 
@@ -420,8 +408,7 @@
 					hex stage · dev {hexStageOpen ? '−' : '+'}
 				</button>
 				<p class="side-note">
-					A mockup stage for previewing Bestiary creature sprites inside Marginalia.
-					Reads your local Bestiary — open both apps on the same device.
+					Previews Bestiary sprites saved on this device.
 				</p>
 				{#if hexStageOpen}
 					<HexStage />
@@ -848,14 +835,6 @@
 		flex-direction: column;
 		gap: 0.7rem;
 	}
-	.kicker {
-		font-family: var(--font-ui);
-		font-size: 0.7rem;
-		letter-spacing: 0.24em;
-		text-transform: uppercase;
-		color: var(--periwinkle);
-		margin: 0;
-	}
 	.study h1 {
 		font-family: var(--font-display);
 		font-weight: 400;
@@ -868,31 +847,18 @@
 		color: var(--text);
 		margin: 0;
 	}
-	.intro.muted {
-		color: var(--muted);
-		font-style: italic;
-		font-size: 0.9rem;
-	}
 	.save-note {
 		font-family: var(--font-ui);
 		font-size: 0.72rem;
 		letter-spacing: 0.01em;
 		line-height: 1.5;
-		color: var(--periwinkle);
-		border: 1px solid var(--rule);
-		border-radius: 4px;
-		background: var(--panel);
-		padding: 0.55rem 0.75rem;
-		margin: 0.3rem 0 0;
+		color: var(--muted);
+		margin: 0;
 	}
 	.title-plate {
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
-		border: 1px solid var(--rule);
-		border-radius: 4px;
-		background: var(--panel);
-		padding: 0.7rem;
 		margin: 0.5rem 0;
 	}
 	.title-name {

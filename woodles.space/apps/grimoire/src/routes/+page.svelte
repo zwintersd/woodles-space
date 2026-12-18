@@ -68,10 +68,8 @@
 		<p class="eyebrow">grimoire · a tuning instrument for World 1</p>
 		<h1>Grimoire</h1>
 		<p class="lede">
-			{world1Def.meta.title}, run straight off <code>@woodles/witch-engine</code> — the same engine
-			apps/marginalia and the balance harness both run. Change a number below and the world on the right
-			rebuilds against it immediately; run the comparison at the bottom to see what it did to the numbers
-			BALANCE.md checks.
+			Change a number and the world on the right rebuilds. Run the comparison at the bottom to check
+			the balance.
 		</p>
 
 		<div class="worldspace">
@@ -171,9 +169,6 @@
 		margin: 0;
 	}
 
-	.lede code {
-		font-family: var(--font-mono, ui-monospace, monospace);
-	}
 
 	.worldspace {
 		display: flex;

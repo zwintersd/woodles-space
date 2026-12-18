@@ -134,14 +134,13 @@
 		<div class="round finished" data-testid="five-contacts-finished">
 			<h3 tabindex="-1" bind:this={finishHeading}>{round.status === 'completed' ? 'Five contacts complete.' : 'Round stopped.'}</h3>
 			<p class="hint">{round.status === 'stopped' ? `${contacts.length} / 5 contacts recorded. ` : ''}You can stop here.</p>
-			<p class="hint">Finishing a round leaves any linked loops as they are.</p>
 			<form onsubmit={event => { event.preventDefault(); saveReflection(); }}>
 				<label>Anything feel different? <span class="optional">optional</span><textarea bind:value={reflection} rows="2" maxlength="4000" placeholder="A change, no change, or anything you noticed"></textarea></label>
 				<div class="actions"><button type="submit">Save reflection</button><button type="button" onclick={() => { selectedId = ''; feedback = ''; }}>Done</button>{#if round.status === 'completed'}<button type="button" onclick={undo}>Undo last contact</button>{/if}</div>
 			</form>
 		</div>
 	{:else}
-		<p class="hint">Five contacts, chosen as you go. No task list or timer needed.</p>
+		<p class="hint">Five contacts, chosen as you go.</p>
 		<button type="button" class="start" onclick={start}>Start Five Contacts</button>
 	{/if}
 	{#if feedback}<p class="feedback" role="status">{feedback}</p>{/if}
@@ -152,7 +151,7 @@
 	{/if}
 	{#if additionalContacts.length}
 		<details class="additional"><summary>Other contacts arrived from another device.</summary>
-			<p class="hint">This round still counts five. These other recorded contacts are kept here.</p>
+			<p class="hint">Extra contacts are kept here.</p>
 			<ul>{#each additionalContacts as contact (contact.id)}<li>{contact.note || 'Contact recorded'}<small>{dateLabel(contact.at)}</small>{#if contact.linkedLoopId}<small>Loop: {loopLabel(contact.linkedLoopId)}</small>{/if}</li>{/each}</ul>
 		</details>
 	{/if}

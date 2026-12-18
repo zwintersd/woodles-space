@@ -79,8 +79,7 @@
 		<span class="waymarks-count">{book.worldShape.customSpawnPoints.length}/{MAX_CUSTOM_SPAWN_POINTS}</span>
 	</div>
 	<p class="waymarks-sub">
-		not everything has to arrive on its own. she can mark a place, and say what she hopes finds
-		it — though nothing is promised.
+		mark a place, and say what she hopes finds it.
 	</p>
 
 	<div class="waymarks-form">
