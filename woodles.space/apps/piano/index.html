@@ -515,12 +515,6 @@
       accent-color: var(--piano-violet);
     }
 
-    .hint {
-      font-size: 0.76rem;
-      line-height: 1.6;
-      color: var(--piano-muted);
-    }
-
     .spark {
       position: fixed;
       z-index: 5;
@@ -582,7 +576,7 @@
         <header>
           <p class="eyebrow">woodles instrument</p>
           <h1>purple piano</h1>
-          <p class="lede">A little playable keyboard with soft synth strings, computer-key mappings, octave drift, sustain, echo, and a pocket-sized phrase recorder.</p>
+          <p class="lede">A little playable keyboard.</p>
         </header>
 
         <section class="stage" aria-label="Playable piano keyboard">
@@ -590,11 +584,11 @@
             <div class="strings" id="strings"></div>
             <div class="now-playing">
               <span class="note-name" id="note-name">rest</span>
-              <span class="note-detail" id="note-detail">press, tap, or click</span>
+              <span class="note-detail" id="note-detail"></span>
             </div>
           </div>
           <div class="keyboard-wrap">
-            <div class="keyboard" id="keyboard" aria-label="Two octave piano keyboard"></div>
+            <div class="keyboard" id="keyboard" aria-label="Two octave piano keyboard" title="A through ; play white keys; the row above plays sharps."></div>
           </div>
         </section>
 
@@ -650,10 +644,6 @@
           </div>
         </section>
 
-        <section class="control-group" aria-label="Keyboard help">
-          <p class="group-title">typing keys</p>
-          <p class="hint">Use A through semicolon for white keys. The row above them plays sharps. Shift the octave when the room wants a lower hum or a brighter ceiling.</p>
-        </section>
       </aside>
     </section>
   </main>

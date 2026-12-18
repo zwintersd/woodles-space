@@ -66,7 +66,7 @@ export const PLACEHOLDERS = {
 
 export const WELCOME = {
 	heading: 'Set up your week.',
-	subheading: 'Set your hours, commitments, routines, categories, day shapes, and check-in preferences.',
+	subheading: 'Six short questions. Change any of it later.',
 	cta: 'Start setup →'
 };
 

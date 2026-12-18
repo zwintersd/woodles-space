@@ -191,10 +191,6 @@
 				{#key selected.id}<RoutineRunner routine={selected} />{/key}
 				<details class="wb-card">
 					<summary>Practice records (optional)</summary>
-					<p class="wb-note">
-						The existing support log is available here. It does not hide steps or estimate your
-						capacity.
-					</p>
 					{#each selected.steps as step}<label
 							>{step.label}<select
 								value={results[step.id] ?? ''}

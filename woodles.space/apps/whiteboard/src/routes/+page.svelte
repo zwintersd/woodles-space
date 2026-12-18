@@ -3607,7 +3607,7 @@
 				<input
 					bind:this={searchInput}
 					aria-label="Find on this board"
-					placeholder="Find a card, a label, anything…"
+					placeholder="Find anything… (# for labels)"
 					value={searchText}
 					oninput={(event) => { searchText = (event.currentTarget as HTMLInputElement).value; searchIndex = 0; queueSearchPreview(); }}
 					onkeydown={handleSearchKeydown}
@@ -3646,7 +3646,7 @@
 					<p class="finder-empty">Nothing on this board answers to that.</p>
 				{/if}
 			{:else}
-				<p class="finder-hint">Type to search titles, text, labels, type, status and source. Start with <code>#</code> to search labels alone.</p>
+				<p class="finder-hint">Searches titles, text, labels, type, status and source.</p>
 			{/if}
 		</div>
 	{/if}
@@ -3744,7 +3744,7 @@
 								{/each}
 							</ul>
 						{:else}
-							<p class="drawer-note">Draw a frame to give the board named places. Frames are what the keyboard walks between.</p>
+							<p class="drawer-note">Draw a frame to give the board named places.</p>
 						{/if}
 					</section>
 				</div>
@@ -3804,7 +3804,6 @@
 									<div class="row-buttons">
 										<button class="chip strong" onclick={() => addColumnBeside(only)}>Add a column beside this</button>
 									</div>
-									<p class="drawer-note">Four of these side by side is a board. Nothing new is created.</p>
 								{:else if behaviorOf(only) === 'queue'}
 									<div class="row-buttons">
 										<button class="chip strong" disabled={!only.cardIds.length} onclick={() => takeTop(only.id)}>Take the top note</button>
@@ -3939,7 +3938,6 @@
 					{#if board.labels.length}
 						<section>
 							<h3>Labels on this board</h3>
-							<p class="drawer-note">Organization that does not depend on where a thing sits.</p>
 							<ul class="place-list">
 								{#each board.labels as label (label.id)}
 									<li>
@@ -3969,7 +3967,7 @@
 			{:else}
 				<div class="drawer-body">
 					<section>
-						<p class="drawer-note">A journey is an order to see this board in. Press Play and the camera walks it.</p>
+						<p class="drawer-note">Press Play and the camera walks it.</p>
 						{#if stops.length}
 							<ol class="stop-list">
 								{#each stops as entry, index (entry.stop.id)}
@@ -4214,7 +4212,7 @@
 				{#if board.surface.paper === 'paper'}
 					<label class="view-toggle">Paper color <input type="color" aria-label="Paper color" value={board.surface.color ?? '#f7f3ec'} onchange={(event) => changeSurface({ color: event.currentTarget.value })} /></label>
 				{/if}
-				<p class="drawer-note">The pattern moves and scales with the board. All of this is saved with this whiteboard, not with this device.</p>
+				<p class="drawer-note">Saved with this whiteboard, not this device.</p>
 			</section>
 
 			<section>
@@ -4232,7 +4230,6 @@
 						<button class="chip" class:active={(board.surface.edge ?? 'none') === edge} onclick={() => changeSurface({ edge })}>{edge}</button>
 					{/each}
 				</div>
-				<p class="drawer-note">These decorations stay behind your work.</p>
 			</section>
 
 			</details>
@@ -4244,7 +4241,6 @@
 						<button class="chip" class:active={(board.surface.atmosphere ?? 'none') === atmosphere} onclick={() => changeSurface({ atmosphere })}>{atmosphere}</button>
 					{/each}
 				</div>
-				<p class="drawer-note">A quiet wash of light over the paper.</p>
 			</section>
 
 			</details>
@@ -4257,7 +4253,6 @@
 					<button class="chip" onclick={() => addDecoration('☾')}>☾ Moon</button>
 					<button class="chip" onclick={() => addDecoration('❧')}>❧ Flourish</button>
 				</div>
-				<p class="drawer-note">Place, style, and arrange these like other things on the board.</p>
 			</section>
 
 			</details>
@@ -5652,7 +5647,6 @@
 	.finder-text small { color: #988a82; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.finder-where { flex: none; color: #b0a29b; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; }
 	.finder-hint { margin: 0; padding: 10px 13px 12px; border-top: 1px solid rgba(98,80,70,.08); color: #a2948d; font-size: 11px; }
-	.finder-hint code { padding: 1px 4px; border-radius: 4px; background: rgba(120,96,88,.1); font-size: 10.5px; }
 	.finder-empty { margin: 0; padding: 16px 13px 18px; border-top: 1px solid rgba(98,80,70,.1); color: #9c8e87; font-size: 12px; font-style: italic; text-align: center; }
 
 	/*

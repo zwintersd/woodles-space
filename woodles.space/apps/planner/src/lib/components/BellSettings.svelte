@@ -187,15 +187,15 @@
 					<button type="button" class="play" onclick={() => togglePreview(mark)} disabled={!audible(sound)} aria-label={previewing === mark ? `stop ${info.name}` : `play ${info.name}`}>{previewing === mark ? '■' : '▶'}</button>
 				</div>
 				<small class="note">{voiceHint(sound.voice)}</small>
-				{#if mark === 'blockStart'}<small class="note">rings after the clock chime when they share a minute. with the plain bell, a block’s own bell (like a meal bell) is used.</small>{/if}
-				{#if mark === 'reminder'}<small class="note">only reminders you set. follows bells on and quiet hours, and sounds only if Carillon is open when it comes due.</small>{/if}
+				{#if mark === 'blockStart'}<small class="note">rings after the clock chime.</small>{/if}
+				{#if mark === 'reminder'}<small class="note">only while Carillon is open.</small>{/if}
 			</fieldset>
 		{/each}
 	</details>
 
 	<details class="more">
 		<summary>levels</summary>
-		<p class="note">how loud each bell is next to the others. the mix travels with your bells; overall volume stays on this device.</p>
+		<p class="note">each bell’s loudness, relative to the others.</p>
 		{#each [...clockRows, ...otherMarks] as mark (mark)}
 			{@const sound = markSound(sounds, mark)}
 			<label class="slider">{markInfo(mark).name}

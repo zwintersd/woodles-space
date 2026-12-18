@@ -334,8 +334,7 @@
 	</div>
 
 	<p class="match-note">
-		Every emergence in the Book comes from two written conditions. Find the right pairs to watch it
-		bloom again. Rewards cap at {MAX_REWARD} insight.
+		Find the two conditions behind each emergence. Up to {MAX_REWARD} insight.
 	</p>
 </div>
 

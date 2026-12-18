@@ -1017,7 +1017,9 @@
 	<p class="target-hint">{targetHint}</p>
 	<p class="rig-summary" aria-label="run-scoped rig upgrades">{rigSummary}</p>
 
-	<div class="loot-guide" aria-label="loot value and weight guide">
+	<details class="loot-toggle">
+		<summary>loot guide</summary>
+		<div class="loot-guide" aria-label="loot value and weight guide">
 		<span><b>star crystal</b> $600 · very light</span>
 		<span><b>sun pearl</b> $500 · medium</span>
 		<span><b>sun drop</b> $50 · light</span>
@@ -1025,7 +1027,8 @@
 		<span><b>fading parcel</b> $800 → $200 · fades</span>
 		<span><b>moonstone</b> $900 · very heavy</span>
 		<span><b>wish pouch</b> unknown</span>
-	</div>
+		</div>
+	</details>
 	{#if mindTier > 0}
 		<p class="scan-readout">{scanReadout}</p>
 	{/if}
@@ -1145,6 +1148,23 @@
 		color: var(--sol-blue);
 	}
 
+	/* the price list stays folded until asked for: the claw and the haul are the game */
+	.loot-toggle {
+		width: min(800px, 100%);
+		text-align: center;
+	}
+	.loot-toggle summary {
+		display: inline-block;
+		cursor: pointer;
+		font-family: var(--font-ui);
+		font-size: 0.6rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--sol-base1);
+	}
+	.loot-toggle[open] summary {
+		margin-bottom: 0.35rem;
+	}
 	.loot-guide {
 		width: min(800px, 100%);
 		display: flex;

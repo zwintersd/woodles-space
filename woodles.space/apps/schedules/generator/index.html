@@ -32,7 +32,7 @@
   <dialog id="contentLibraryDialog" class="dialog activity-dialog" aria-labelledby="contentLibraryTitle"><div id="contentLibraryBody"></div></dialog>
   <dialog id="addItemDialog" class="dialog" aria-labelledby="addItemTitle">
     <div class="dialog-content">
-      <div class="dialog-heading"><div><h2 id="addItemTitle">Add an item</h2><p class="muted">Choose what belongs in this part of the day.</p></div><button class="icon-button" type="button" data-close-dialog aria-label="Close add item">×</button></div>
+      <div class="dialog-heading"><div><h2 id="addItemTitle">Add an item</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close add item">×</button></div>
       <div class="item-chooser">
         <button type="button" data-action="add-activity"><strong>Activity</strong><span>Do something, with optional steps</span></button>
         <button type="button" data-action="add-library"><strong>From activity library</strong><span>Reuse an activity you have saved</span></button>
@@ -67,8 +67,8 @@
             <option value="vertical">Shorts cover · 9:16 · 2160 × 3840</option>
             <option value="portrait">Portrait card · 4:5 · 1080 × 1350</option>
           </select></label>
-          <label class="field"><span>File format</span><select id="cropFormat"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select><small class="muted">YouTube accepts JPG or PNG thumbnails.</small></label>
-          <label class="field crop-quality-field"><span>Image quality <output id="cropQualityLabel">85%</output></span><input id="cropQuality" type="range" min="50" max="95" value="85"><small class="muted">Used for JPEG and WebP</small></label>
+          <label class="field" title="YouTube accepts JPG or PNG thumbnails."><span>File format</span><select id="cropFormat"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select></label>
+          <label class="field crop-quality-field" title="Used for JPEG and WebP"><span>Image quality <output id="cropQualityLabel">85%</output></span><input id="cropQuality" type="range" min="50" max="95" value="85"></label>
         </div>
         <div class="crop-stage" id="cropStage">
           <canvas id="cropCanvas" width="512" height="512" tabindex="0" aria-label="Image crop preview. Drag or use arrow keys to reposition."></canvas>

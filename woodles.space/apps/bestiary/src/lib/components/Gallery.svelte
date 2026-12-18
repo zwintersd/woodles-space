@@ -28,11 +28,6 @@
 	<header class="gallery-head">
 		<h1 class="title">the gallery</h1>
 		<p class="tagline">Z's bestiary, open for wandering</p>
-		<p class="intro">
-			Every creature on this shelf started the same way — someone dropped a picture of
-			something, and the studio worked out how it belonged. Look around, then bring your
-			own: the same drop zone Z used is waiting at the bottom of the page.
-		</p>
 	</header>
 
 	{#if gallery.status === 'idle' || gallery.status === 'loading'}
@@ -57,7 +52,7 @@
 			<section class="before-after">
 				<h2 class="section-title">before, and after</h2>
 				<p class="section-sub">
-					the same picture — one rough, one finished. this is the whole trick.
+					one rough, one finished.
 				</p>
 				<div class="ba-row">
 					{#each beforeAfter as c (c.id)}
@@ -81,9 +76,7 @@
 	<section class="invitation">
 		<h2 class="section-title">bring something of your own</h2>
 		<p class="section-sub">
-			drop a png of anything — a doodle, a photo, a screenshot of a character you love.
-			the studio pulls it into shape and sets it on your own shelf, right alongside these
-			worked examples.
+			drop a png of anything, and it lands on your own shelf.
 		</p>
 		<div class="drop-wrap">
 			<SpriteInput sprite={null} onpick={handleDrop} onclear={() => {}} />
@@ -120,13 +113,6 @@
 		font-size: 0.8rem;
 		letter-spacing: 0.04em;
 		color: var(--b-gold);
-	}
-	.intro {
-		margin-top: var(--b-space-md);
-		font-family: var(--b-font-body);
-		font-size: 1rem;
-		line-height: 1.65;
-		color: var(--b-text-dim);
 	}
 
 	.state-note {

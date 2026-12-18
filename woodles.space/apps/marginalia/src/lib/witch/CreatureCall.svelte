@@ -25,8 +25,7 @@
 		</div>
 	</div>
 	<p class="creature-sub">
-		small lives from elsewhere — free, and asking nothing back. she can call one in just to
-		have it there.
+		small lives from elsewhere, free to call in.
 	</p>
 	<div class="creature-list">
 		{#each CREATURE_SPECS as creature (creature.id)}

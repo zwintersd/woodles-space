@@ -18,6 +18,18 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-18
+
+- **quieter hints across the apps** — helper copy that restated the obvious
+  or explained the build is cut or shortened, and the boxes, banners and
+  ornaments around it are gone. the thinking about empty board is one plain
+  line, not a gradient banner; mycelium drops its tab sub-labels, eyebrow,
+  lede and empty-state captions; marginalia's study loses the boxed save
+  note and the second intro; the planner welcome keeps one rule and a
+  one-line subhead; hygge's motion pages drop their developer notes; the
+  marginmine loot list folds behind a toggle. field caveats that still
+  matter moved into hover titles.
+
 ## 2026-12-17
 
 - **collections on their own get the inspector and menus** — opened at

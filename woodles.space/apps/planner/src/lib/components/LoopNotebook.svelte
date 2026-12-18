@@ -82,7 +82,7 @@
 </script>
 
 <section class="notebook" id="open-loop-notebook" aria-labelledby="loop-heading" data-testid="loop-notebook">
-	<header><div><p class="kicker">optional · whenever you notice</p><h2 id="loop-heading" tabindex="-1" bind:this={notebookHeading}>Open loops</h2></div><button type="button" onclick={newLoop} aria-expanded={creating}>New loop</button></header>
+	<header><div><h2 id="loop-heading" tabindex="-1" bind:this={notebookHeading}>Open loops</h2></div><button type="button" onclick={newLoop} aria-expanded={creating}>New loop</button></header>
 	<p class="intro">An unfinished intention can simply stay here.</p>
 	{#if creating}<form class="panel" onsubmit={event => { event.preventDefault(); create(); }}>
 		<label>Loop title<input bind:this={titleInput} bind:value={title} maxlength="200" required placeholder="Reply to Mom" /></label>

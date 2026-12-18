@@ -20,7 +20,6 @@
 		<span class="cm-glyph">☾</span>
 		<div class="cm-heading">
 			<h2 class="cm-title">comfort &amp; quiet</h2>
-			<p class="cm-sub">tune the workshop to your senses</p>
 		</div>
 	</header>
 
@@ -59,13 +58,6 @@
 		font-weight: 600;
 		color: var(--b-text);
 		line-height: 1.1;
-	}
-	.cm-sub {
-		font-family: var(--b-font-body);
-		font-style: italic;
-		font-size: 0.82rem;
-		color: var(--b-muted);
-		margin-top: 0.15rem;
 	}
 
 	.cm-list { list-style: none; display: flex; flex-direction: column; gap: var(--b-space-sm); }

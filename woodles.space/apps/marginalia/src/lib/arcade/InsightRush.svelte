@@ -400,7 +400,7 @@
 	</div>
 
 	<p class="rush-note">
-		A quick burst only. Tap the mark, or move the reticle with arrows and press space. Rewards cap at {MAX_REWARD} insight.
+		Tap the mark, or aim with arrows and press space. Up to {MAX_REWARD} insight.
 	</p>
 </div>
 

@@ -190,8 +190,7 @@
 
     .catalog-panel,
     .stage-panel,
-    .detail-card,
-    .boundary-note {
+    .detail-card {
       border: 1px solid var(--rule);
       background: color-mix(in srgb, var(--surface) 88%, transparent);
       box-shadow: 0 28px 70px -55px color-mix(in srgb, var(--accent-deep) 65%, transparent);
@@ -514,13 +513,12 @@
 
     .detail-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.85fr);
+      grid-template-columns: minmax(0, 1fr);
       gap: 1rem;
       margin-top: 1rem;
     }
 
-    .detail-card,
-    .boundary-note {
+    .detail-card {
       border-radius: 1rem;
       padding: clamp(1rem, 2vw, 1.35rem);
     }
@@ -588,47 +586,9 @@
       gap: 0.35rem 0.75rem;
     }
 
-    .boundary-note {
-      position: relative;
-      overflow: hidden;
-      border-style: dashed;
-      background:
-        linear-gradient(145deg, color-mix(in srgb, var(--peach) 15%, transparent), transparent 60%),
-        color-mix(in srgb, var(--surface) 90%, transparent);
-    }
 
-    .boundary-note::after {
-      content: "workshop";
-      position: absolute;
-      right: -1.1rem;
-      bottom: 0.45rem;
-      color: color-mix(in srgb, var(--accent-strong) 8%, transparent);
-      font-family: var(--font-display);
-      font-size: 4.1rem;
-      font-style: italic;
-      line-height: 1;
-      pointer-events: none;
-    }
 
-    .boundary-note h3 {
-      position: relative;
-      z-index: 1;
-      margin: 0.45rem 0 0.7rem;
-      color: var(--accent-deep);
-      font-family: var(--font-display);
-      font-size: 1.55rem;
-      font-style: italic;
-      font-weight: 400;
-    }
 
-    .boundary-note p {
-      position: relative;
-      z-index: 1;
-      margin-bottom: 0;
-      color: color-mix(in srgb, var(--text) 78%, var(--muted));
-      font-size: 0.88rem;
-      line-height: 1.65;
-    }
 
     footer {
       display: flex;
@@ -733,7 +693,6 @@
         <h1 id="page-title">motion, held up to the light.</h1>
       </div>
       <div class="intro-copy">
-        <p>A review room for small Manim studies before any of them earn a place inside Marginalia Arcade.</p>
         <span class="catalog-summary" id="catalog-summary" aria-live="polite">opening the specimen drawer…</span>
       </div>
     </section>
@@ -853,11 +812,6 @@
             </dl>
           </section>
 
-          <aside class="boundary-note" aria-labelledby="boundary-title">
-            <p class="section-kicker">promotion boundary</p>
-            <h3 id="boundary-title">workshop only, for now.</h3>
-            <p>Nothing in this room is an Arcade runtime dependency. A study becomes a game resource only after it is deliberately promoted into Marginalia’s static asset library, named for its use, and wired by the game that needs it.</p>
-          </aside>
         </div>
       </div>
     </div>

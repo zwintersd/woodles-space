@@ -321,7 +321,7 @@
 	</div>
 
 	<p class="witch-note">
-		Each phrase dissolves on its own timer. Complete as many as you can in {ROUND_SECONDS}s. Rewards cap at {MAX_REWARD} insight.
+		Type each phrase before it dissolves. Up to {MAX_REWARD} insight.
 	</p>
 </div>
 

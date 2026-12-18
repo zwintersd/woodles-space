@@ -1977,7 +1977,7 @@
     }
     .pers-hint {
       font-family: var(--desk-ui);
-      font-size: 0.54rem; letter-spacing: 0.04em;
+      font-size: 0.62rem; letter-spacing: 0.04em;
       color: var(--desk-muted);
     }
     .held-note { margin-top: 0.5rem; line-height: 1.6; }
@@ -2446,7 +2446,6 @@
     <div class="win-body pers-body">
       <div class="pers-row">
         <span class="pers-label">home scene</span>
-        <p class="pers-hint">Choose how this front door is arranged. Preview it before keeping it.</p>
         <div class="scene-grid" id="scene-grid">
           <button type="button" class="scene-choice" data-scene-choice="desktop" aria-pressed="true">
             <span class="scene-thumb scene-thumb-desktop" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></span>
@@ -2468,18 +2467,15 @@
       <div class="pers-row desktop-only">
         <label class="pers-label" for="p-name">your name</label>
         <input class="pers-input" id="p-name" type="text" maxlength="24" placeholder="user" autocomplete="off" />
-        <p class="pers-hint">how the desktop greets you. you can also click the name itself.</p>
       </div>
       <div class="pers-row">
-        <span class="pers-label">theme</span>
-        <p class="pers-hint">Sets this theme’s colors and default Desktop look. Field Notes keeps its paper style.</p>
+        <span class="pers-label" title="Sets colors and the default Desktop look. Field Notes keeps its paper style.">theme</span>
         <div class="theme-grid" id="p-themes"></div>
         <p class="pers-hint held-note" hidden>&#10052; changed the colors and kept the earlier form.
           <button type="button" class="held-release"></button></p>
       </div>
       <div class="pers-row desktop-only">
         <span class="pers-label">this theme’s look</span>
-        <p class="pers-hint">each part follows the theme until you choose another. your choices stay when the theme changes.</p>
         <div class="look-rows" id="p-look"></div>
       </div>
       <div class="pers-row">
@@ -2508,8 +2504,7 @@
       <button class="win-close" id="w-close" aria-label="Close">&#10005;</button>
     </div>
     <div class="win-body pers-body">
-      <p class="pers-hint">little things that live on the desktop. choose as many as you like;
-        drag them anywhere, or focus one and use the arrow keys.</p>
+      <p class="pers-hint">drag them anywhere, or focus one and use the arrow keys.</p>
       <div class="wt-cols">
         <div class="recommended" id="wtype-list"></div>
         <div class="wt-preview" id="wt-preview" aria-hidden="true" inert></div>
@@ -2538,8 +2533,7 @@
       </div>
       <p class="pers-label">lately</p>
       <div class="lp-recent" id="lp-recent"></div>
-      <p class="pers-hint">earned by stepping away — take a break from the widget
-        shelf, and every whole minute elsewhere pays one.</p>
+      <p class="pers-hint">one for every whole minute away.</p>
     </div>
   </div>
 

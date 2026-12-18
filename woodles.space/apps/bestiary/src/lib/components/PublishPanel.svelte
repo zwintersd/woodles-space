@@ -86,7 +86,7 @@
 	<div class="pub-nav">
 		<div class="pub-info">
 			<span class="pub-title">publish to the gallery</span>
-			<span class="pub-sub">choose what the world sees · republishing replaces the whole set</span>
+			<span class="pub-sub">republishing replaces the whole set</span>
 		</div>
 		<button class="close-btn" onclick={onclose} aria-label="close publish panel">×</button>
 	</div>

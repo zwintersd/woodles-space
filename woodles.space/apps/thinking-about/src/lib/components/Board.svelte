@@ -8,10 +8,7 @@
 
 <div class="board-shell">
 	{#if isEmpty}
-		<div class="empty-guide">
-			<p>Start with one thing that keeps orbiting.</p>
-			<span>Books, games, shows, articles.</span>
-		</div>
+		<p class="empty-guide">Start with one thing that keeps orbiting.</p>
 	{/if}
 
 	<div class="board">
@@ -28,58 +25,14 @@
 		gap: 0.75rem;
 	}
 
+	/* the one hint an empty board gives: a plain line, not a banner — the
+	   section rows below already name what goes where */
 	.empty-guide {
-		position: relative;
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-		background:
-			linear-gradient(90deg, rgba(63, 81, 181, 0.12), transparent 32%),
-			linear-gradient(270deg, rgba(51, 182, 121, 0.1), rgba(244, 81, 30, 0.08)),
-			var(--ta-surface);
-		border: 1px solid rgba(255, 255, 255, 0.86);
-		border-radius: var(--ta-radius-md);
-		box-shadow: var(--ta-shadow-sm);
-		padding: 0.75rem 0.95rem;
-		overflow: hidden;
-		animation: ta-rise 0.5s var(--ta-ease-spring) both;
-	}
-
-	/* the one hint an empty board gives, kept alive by a bar of color that
-	   drifts slowly enough that you only notice it if you stay a while */
-	.empty-guide::before {
-		content: '';
-		width: 0.58rem;
-		align-self: stretch;
-		border-radius: var(--ta-radius-pill);
-		background: linear-gradient(180deg, #3f51b5, #33b679, #f4511e, #3f51b5);
-		background-size: 100% 260%;
-		animation: ta-drift-y 9s ease-in-out infinite;
-		flex-shrink: 0;
-	}
-
-	@keyframes ta-drift-y {
-		0%,
-		100% {
-			background-position: 50% 0%;
-		}
-		50% {
-			background-position: 50% 100%;
-		}
-	}
-
-	.empty-guide p {
+		margin: 0 0.2rem;
 		font-family: var(--ta-font-sans);
-		font-size: 0.88rem;
-		font-weight: 600;
-		color: var(--ta-text);
-	}
-
-	.empty-guide span {
-		font-family: var(--ta-font-sans);
-		font-size: 0.78rem;
+		font-size: 0.82rem;
 		color: var(--ta-muted);
+		animation: ta-rise 0.5s var(--ta-ease-spring) both;
 	}
 
 	.board {
@@ -107,17 +60,6 @@
 	}
 
 	@media (max-width: 860px) {
-		.empty-guide {
-			align-items: flex-start;
-			flex-direction: column;
-			gap: 0.2rem;
-		}
-
-		.empty-guide::before {
-			width: 100%;
-			height: 0.32rem;
-		}
-
 		.board {
 			grid-template-columns: 1fr;
 		}

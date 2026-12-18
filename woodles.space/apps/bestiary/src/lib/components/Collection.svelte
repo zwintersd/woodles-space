@@ -67,13 +67,13 @@
 				<span class="plus">＋</span> new creature
 			</button>
 		</div>
-		<p class="census">
+		<p class="census" title={bestiary.isFirstRun ? 'the shelf opens with worked examples — yours starts with the next card you drop' : undefined}>
 			{#if !bestiary.ready}
 				&nbsp;
 			{:else if bestiary.total === 0}
 				no creatures yet
 			{:else}
-				{bestiary.total} discovered
+				{bestiary.total} discovered{#if bestiary.isFirstRun}&nbsp;<span class="examples-tag">examples</span>{/if}
 				<span class="dot">·</span>
 				<span class="cc" style="--c: var(--b-common)">{counts.common} common</span>
 				<span class="cc" style="--c: var(--b-uncommon)">{counts.uncommon} uncommon</span>
@@ -81,12 +81,6 @@
 				<span class="cc" style="--c: var(--b-mythic)">{counts.mythic} mythic</span>
 			{/if}
 		</p>
-		{#if bestiary.isFirstRun}
-			<p class="starter-note">
-				this shelf opens with worked examples to learn the shapes from — yours starts
-				with the next card you drop.
-			</p>
-		{/if}
 	</header>
 
 	{#if bestiary.total > 0}
@@ -215,11 +209,6 @@
 		<div class="empty">
 			<span class="empty-glyph">✶</span>
 			<p class="empty-lead">The shelf is bare.</p>
-			<p class="empty-sub">
-				In Marginalia, the witch writes a condition and the world works out the rest —
-				and sometimes, out of that working, a creature emerges. Catch one here. Give it a
-				sprite, a cost, a rarity, a pair of numbers in the corner, and pin it to the page.
-			</p>
 			<button class="summon big" onclick={() => bestiary.newCreature()}>
 				<span class="plus">＋</span> summon your first creature
 			</button>
@@ -312,13 +301,13 @@
 		align-items: center;
 	}
 	.census .dot { color: var(--b-muted); }
-	.starter-note {
-		margin-top: var(--b-space-xs);
-		font-family: var(--b-font-body);
-		font-style: italic;
-		font-size: 0.82rem;
+	.examples-tag {
+		padding: 0.05rem 0.4rem;
+		border: 1px solid var(--b-border, currentColor);
+		border-radius: 999px;
+		font-size: 0.68rem;
 		color: var(--b-muted);
-		max-width: 40rem;
+		cursor: help;
 	}
 	.cc::before {
 		content: '';
@@ -457,12 +446,6 @@
 		font-family: var(--b-font-codex);
 		font-size: 1.4rem;
 		color: var(--b-text);
-	}
-	.empty-sub {
-		font-family: var(--b-font-body);
-		font-size: 0.95rem;
-		line-height: 1.6;
-		color: var(--b-text-dim);
 	}
 	.ghost {
 		border: 1px solid var(--b-border);

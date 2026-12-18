@@ -93,7 +93,7 @@
 			<button type="submit" disabled={!routineName.trim() || !steps.trim()}>+ Add routine</button>
 		</form>
 		<p class="routine-notice" role="status">{notice}</p>
-		<p class="wb-note">Edit, reorder, archive, or delete routines later in Routines. Saved practice records keep their original steps.</p>
+		<p class="wb-note">You can edit routines later in Routines.</p>
 	</section>
 	<details class="wb-card daily-activities" bind:this={dailyActivities}><summary>Daily activities at a fixed time (optional)</summary>
 	<p>These appear every day, separately from routine checklists and day shapes.</p>
