@@ -2350,8 +2350,6 @@
         </aside>
       </div>
       <footer class="fn-dock">
-        <span class="fn-dock-label">pinned rooms</span>
-        <nav id="fn-pins" aria-label="Pinned rooms"></nav>
         <button type="button" id="fn-profile">life points</button>
         <button type="button" id="fn-about">about</button>
       </footer>
@@ -2737,8 +2735,6 @@
       savePrefs();
       renderTaskbar();
       renderStart(search.value);
-      renderFieldPins();
-      renderFieldPinButtons();
     }
 
     /* every app link opens through launch(), except a ⌘/ctrl/shift/alt or
@@ -2800,13 +2796,7 @@
           arrow.textContent = '↗';
           card.append(mark, copy, arrow);
           wireLaunch(card, a);
-          const pin = document.createElement('button');
-          pin.type = 'button';
-          pin.className = 'fn-pin-toggle';
-          pin.dataset.id = a.id;
-          pin.setAttribute('aria-label', 'Pin ' + a.name);
-          pin.addEventListener('click', () => togglePin(a.id));
-          entry.append(card, pin);
+          entry.append(card);
           list.appendChild(entry);
           shown++;
         });
@@ -2814,35 +2804,8 @@
         fnSections.appendChild(section);
       });
       document.getElementById('fn-empty').hidden = shown !== 0;
-      renderFieldPinButtons();
-    }
-    function renderFieldPinButtons() {
-      fnSections.querySelectorAll('.fn-pin-toggle').forEach(button => {
-        const pinned = isPinned(button.dataset.id);
-        button.setAttribute('aria-pressed', String(pinned));
-        button.textContent = pinned ? 'pinned' : '+ pin';
-      });
-    }
-    function renderFieldPins() {
-      const target = document.getElementById('fn-pins');
-      target.replaceChildren();
-      prefs.pins.map(byId).filter(Boolean).forEach(a => {
-        const link = document.createElement('a');
-        link.className = 'fn-pin';
-        link.href = a.href;
-        link.textContent = a.name;
-        wireLaunch(link, a);
-        target.appendChild(link);
-      });
-      if (!target.children.length) {
-        const empty = document.createElement('span');
-        empty.className = 'fn-pin-empty';
-        empty.textContent = 'pin a room from the desktop to keep it here';
-        target.appendChild(empty);
-      }
     }
     renderFieldNotes();
-    renderFieldPins();
     fnSearch.addEventListener('input', () => renderFieldNotes(fnSearch.value));
     document.getElementById('fn-personalize').addEventListener('click', e => {
       e.stopPropagation(); openPers();
