@@ -2350,8 +2350,6 @@
         </aside>
       </div>
       <footer class="fn-dock">
-        <span class="fn-dock-label">pinned rooms</span>
-        <nav id="fn-pins" aria-label="Pinned rooms"></nav>
         <button type="button" id="fn-profile">life points</button>
         <button type="button" id="fn-about">about</button>
       </footer>
@@ -2737,8 +2735,6 @@
       savePrefs();
       renderTaskbar();
       renderStart(search.value);
-      renderFieldPins();
-      renderFieldPinButtons();
     }
 
     /* every app link opens through launch(), except a ⌘/ctrl/shift/alt or
@@ -2800,13 +2796,7 @@
           arrow.textContent = '↗';
           card.append(mark, copy, arrow);
           wireLaunch(card, a);
-          const pin = document.createElement('button');
-          pin.type = 'button';
-          pin.className = 'fn-pin-toggle';
-          pin.dataset.id = a.id;
-          pin.setAttribute('aria-label', 'Pin ' + a.name);
-          pin.addEventListener('click', () => togglePin(a.id));
-          entry.append(card, pin);
+          entry.append(card);
           list.appendChild(entry);
           shown++;
         });
@@ -2814,35 +2804,8 @@
         fnSections.appendChild(section);
       });
       document.getElementById('fn-empty').hidden = shown !== 0;
-      renderFieldPinButtons();
-    }
-    function renderFieldPinButtons() {
-      fnSections.querySelectorAll('.fn-pin-toggle').forEach(button => {
-        const pinned = isPinned(button.dataset.id);
-        button.setAttribute('aria-pressed', String(pinned));
-        button.textContent = pinned ? 'pinned' : '+ pin';
-      });
-    }
-    function renderFieldPins() {
-      const target = document.getElementById('fn-pins');
-      target.replaceChildren();
-      prefs.pins.map(byId).filter(Boolean).forEach(a => {
-        const link = document.createElement('a');
-        link.className = 'fn-pin';
-        link.href = a.href;
-        link.textContent = a.name;
-        wireLaunch(link, a);
-        target.appendChild(link);
-      });
-      if (!target.children.length) {
-        const empty = document.createElement('span');
-        empty.className = 'fn-pin-empty';
-        empty.textContent = 'pin a room from the desktop to keep it here';
-        target.appendChild(empty);
-      }
     }
     renderFieldNotes();
-    renderFieldPins();
     fnSearch.addEventListener('input', () => renderFieldNotes(fnSearch.value));
     document.getElementById('fn-personalize').addEventListener('click', e => {
       e.stopPropagation(); openPers();
@@ -4350,7 +4313,7 @@
     const STICKY_TINTS = ['peach', 'lavender', 'aqua', 'lilac'];
     const WTYPES = {
       today: {
-        title: 'today', glyph: '&#9788;', desc: "what carillon has planned, and what's on your shelf", group: 'today',
+        title: 'today', glyph: '&#9788;', desc: 'your day', group: 'today',
         data: () => ({}),
         build(el) {
           el.innerHTML =
@@ -4395,7 +4358,7 @@
         },
       },
       homesuite: {
-        title: 'homesuite', glyph: '&#9638;', desc: 'your recent documents, boards, and collections', group: 'keeping',
+        title: 'homesuite', glyph: '&#9638;', desc: 'recent work', group: 'keeping',
         data: () => ({}),
         build(el) {
           el.innerHTML =
@@ -4462,7 +4425,7 @@
         },
       },
       sticky: {
-        title: 'sticky note', glyph: '&#10002;', desc: 'a little note to self', group: 'keeping',
+        title: 'sticky note', glyph: '&#10002;', desc: 'a note to self', group: 'keeping',
         data: () => ({ text: '' }),
         build(el, w) {
           el.innerHTML = '<textarea placeholder="jot something&hellip;" maxlength="400" aria-label="Sticky note"></textarea>' +
@@ -4514,7 +4477,7 @@
         },
       },
       moon: {
-        title: 'the moon', glyph: '&#9789;', desc: 'tonight, computed right here', group: 'today',
+        title: 'the moon', glyph: '&#9789;', desc: "tonight's moon", group: 'today',
         data: () => ({}),
         build(el) {
           el.innerHTML =
@@ -4534,7 +4497,7 @@
         },
       },
       month: {
-        title: 'this month', glyph: '&#9638;', desc: 'the month at a glance', group: 'today',
+        title: 'this month', glyph: '&#9638;', desc: 'the month', group: 'today',
         data: () => ({}),
         build(el) {
           el.innerHTML =
@@ -4579,7 +4542,7 @@
         },
       },
       count: {
-        title: 'counting down', glyph: '&#9719;', desc: 'days until something lovely', group: 'today',
+        title: 'counting down', glyph: '&#9719;', desc: 'days until', group: 'today',
         data: () => {
           const d = new Date(Date.now() + 30 * 86400000);
           return { label: 'something lovely', date: ymd(d) };
@@ -4628,7 +4591,7 @@
         },
       },
       primes: {
-        title: 'prime counter', glyph: '&#8473;', desc: 'a slow count through the primes, or a recitation game', group: 'tools',
+        title: 'prime counter', glyph: '&#8473;', desc: 'primes', group: 'tools',
         data: () => ({
           n: 1, found: 0, lastPrime: null, recent: [], running: false,
           mode: 'ambient',
@@ -4869,7 +4832,7 @@
         },
       },
       bookmarks: {
-        title: 'bookmarks', glyph: '&#9873;', desc: 'your saved links', group: 'tools',
+        title: 'bookmarks', glyph: '&#9873;', desc: 'saved links', group: 'tools',
         data: () => ({ links: [] }),
         build(el, w) {
           el.innerHTML =
@@ -4986,7 +4949,7 @@
         },
       },
       quote: {
-        title: 'a passing thought', glyph: '&#10077;', desc: 'a small line, new each day', group: 'keeping',
+        title: 'a passing thought', glyph: '&#10077;', desc: 'a daily line', group: 'keeping',
         data: () => ({}),
         build(el) {
           el.innerHTML =
@@ -5010,7 +4973,7 @@
         },
       },
       habit: {
-        title: 'a little streak', glyph: '&#9752;', desc: 'a small habit, tended daily', group: 'keeping',
+        title: 'a little streak', glyph: '&#9752;', desc: 'a habit streak', group: 'keeping',
         data: () => ({ label: 'something small', dates: [] }),
         build(el, w) {
           el.innerHTML =
@@ -5075,7 +5038,7 @@
         },
       },
       break: {
-        title: 'take a break', glyph: '&#9832;&#65038;', desc: 'design a screensaver, then hide behind it',
+        title: 'take a break', glyph: '&#9832;&#65038;', desc: 'screensaver',
         group: 'tools',
         data: () => ({ style: 'stars', palette: 'dusk', motion: 'easy', minutes: 5 }),
         build(el, w) {
@@ -5588,7 +5551,7 @@
     const wtPreview = document.getElementById('wt-preview');
     /* the clock and greeting is the desk's oldest widget and keeps its own
        markup; here it is one more thing that can be put back */
-    const CLOCK_ENTRY = { title: 'clock & greeting', glyph: '&#9716;', desc: 'the time, a hello, and the day’s note' };
+    const CLOCK_ENTRY = { title: 'clock & greeting', glyph: '&#9716;', desc: 'the time' };
     let demo = null;
     function clearDemo() {
       if (demo && demo.t.destroy) demo.t.destroy(demo.el, demo.w);

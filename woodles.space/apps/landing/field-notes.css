@@ -243,7 +243,7 @@ html[data-scene='field-notes'] .fn-app {
   min-width: 0;
   min-height: 101px;
   width: 100%;
-  padding: 0.85rem 0.85rem 3.15rem 0.75rem;
+  padding: 0.85rem;
   border: 1px solid var(--fn-faint-rule);
   border-left: 3px solid var(--fn-stamp);
   border-radius: 1px;
@@ -251,32 +251,6 @@ html[data-scene='field-notes'] .fn-app {
   color: var(--text);
   text-decoration: none;
   transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-
-html[data-scene='field-notes'] .fn-pin-toggle {
-  position: absolute;
-  z-index: 1;
-  right: 0.75rem;
-  bottom: 0.55rem;
-  min-height: 34px;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--text);
-  border-radius: 2px;
-  background: var(--fn-card);
-  color: var(--text);
-  font: 400 0.75rem/1.2 var(--font-mono, var(--desk-ui));
-  cursor: pointer;
-}
-
-html[data-scene='field-notes'] .fn-pin-toggle[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--bg);
-}
-
-html[data-scene='field-notes'] .fn-pin-toggle:hover { text-decoration: underline; }
-html[data-scene='field-notes'] .fn-pin-toggle:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
 }
 
 html[data-scene='field-notes'] .fn-app:hover,
@@ -483,26 +457,6 @@ html[data-scene='field-notes'] .fn-dock {
   font-family: var(--font-mono, var(--desk-ui));
   font-size: 0.69rem;
   letter-spacing: 0.06em;
-}
-
-html[data-scene='field-notes'] .fn-dock-label {
-  color: var(--fn-secondary);
-  font-size: 0.62rem;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
-html[data-scene='field-notes'] #fn-pins {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.15rem 1rem;
-}
-
-html[data-scene='field-notes'] .fn-pin-empty {
-  color: var(--fn-secondary);
-  font-size: 0.64rem;
-  font-style: italic;
 }
 
 html[data-scene='field-notes'] .fn-dock :is(a, button) {
@@ -829,8 +783,6 @@ html[data-scene='field-notes'] .launch-name {
   html[data-scene='field-notes'] .fn-section { padding-top: 1.7rem; }
   html[data-scene='field-notes'] .fn-apps { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
   html[data-scene='field-notes'] .fn-app { min-height: 83px; }
-  html[data-scene='field-notes'] .fn-app-entry .fn-app { padding-bottom: 3.6rem; }
-  html[data-scene='field-notes'] .fn-pin-toggle { min-height: 44px; }
   html[data-scene='field-notes'] #fn-widget-host { grid-template-columns: minmax(0, 1fr); }
   html[data-scene='field-notes'] .fn-dock { gap: 0.25rem 1rem; }
 }
