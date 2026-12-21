@@ -2324,9 +2324,58 @@
         </div>
         <div class="fn-header-actions">
           <a href="/changelog">what's new</a>
+          <button type="button" id="fn-glass-toggle" aria-pressed="true" title="Soft stained-glass light across the page">window light</button>
           <button type="button" id="fn-personalize" aria-label="Personalize">change scene</button>
         </div>
       </header>
+      <!-- the journal page: carillon's momentary sample, written to carillon's own ledger -->
+      <section class="fn-journal" id="fn-journal" aria-label="Journal page">
+        <div class="fn-spread">
+          <form class="fn-page fn-page-write" id="fn-moment" novalidate>
+            <div class="fn-page-meta">
+              <p class="fn-page-kicker" id="fn-moment-time">--:--</p>
+              <span class="fn-page-stamp">momentary sample</span>
+            </div>
+            <div id="fn-moment-main">
+              <label class="fn-moment-q" id="fn-moment-q" for="fn-moment-text">What’s happening now?</label>
+              <textarea id="fn-moment-text" rows="3" placeholder="A few words about this moment…"></textarea>
+              <div class="fn-endorsed" id="fn-endorsed" hidden></div>
+              <button type="button" class="fn-rapid-open" id="fn-rapid-open" hidden><strong>Rapid fire</strong><span>or pick what fits from a list, no writing needed</span></button>
+              <div class="fn-labels-head"><span>Color label <small>optional</small></span><a href="/planner">Edit labels</a></div>
+              <div class="fn-labels" id="fn-labels" role="group" aria-label="Sample color label"></div>
+              <div class="fn-save-row">
+                <span id="fn-moment-status" role="status"></span>
+                <button type="submit" class="fn-save" id="fn-moment-save">Save moment</button>
+              </div>
+            </div>
+            <section class="fn-rapid" id="fn-rapid" aria-labelledby="fn-rapid-heading" hidden>
+              <h2 id="fn-rapid-heading">What’s on your mind?</h2>
+              <p class="fn-rapid-help">Tap everything that fits. Each pick makes room for another.</p>
+              <label class="fn-rapid-source" id="fn-rapid-source-wrap" hidden>from <select id="fn-rapid-source"></select></label>
+              <div class="fn-rapid-grid" id="fn-rapid-grid" role="group"></div>
+              <p class="fn-sr" id="fn-rapid-live" role="status" aria-live="polite"></p>
+              <div class="fn-rapid-picked" id="fn-rapid-picked" hidden></div>
+              <div class="fn-rapid-foot">
+                <span id="fn-rapid-tally"></span>
+                <button type="button" id="fn-rapid-back">Back to writing</button>
+                <button type="button" class="fn-save" id="fn-rapid-done">Save moment</button>
+              </div>
+            </section>
+          </form>
+          <section class="fn-page fn-page-log" aria-labelledby="fn-log-title">
+            <header class="fn-log-head">
+              <button type="button" class="fn-day-step" id="fn-day-prev" aria-label="Previous day">‹</button>
+              <div class="fn-log-title-wrap">
+                <h2 class="fn-log-title" id="fn-log-title">today</h2>
+                <p class="fn-log-count" id="fn-log-count" role="status"></p>
+              </div>
+              <button type="button" class="fn-day-step" id="fn-day-next" aria-label="Next day">›</button>
+            </header>
+            <ol class="fn-log" id="fn-log"></ol>
+            <p class="fn-log-empty" id="fn-log-empty" hidden></p>
+          </section>
+        </div>
+      </section>
       <div class="fn-body">
         <div class="fn-catalog">
           <label class="fn-search-label" for="fn-search">find a room</label>
@@ -2353,6 +2402,11 @@
         <button type="button" id="fn-profile">life points</button>
         <button type="button" id="fn-about">about</button>
       </footer>
+      <div class="fn-glass" id="fn-glass" aria-hidden="true">
+        <i class="fn-glass-lattice fn-glass-lattice-a"></i>
+        <i class="fn-glass-lattice fn-glass-lattice-b"></i>
+        <i class="fn-glass-glow"></i>
+      </div>
     </div>
   </main>
 
@@ -6062,6 +6116,7 @@
     };
     window.woodlesRenderWeather(document.documentElement.getAttribute('data-weather'));
   </script>
+  <script src="/apps/landing/field-journal.js" defer></script>
 
 </body>
 </html>

@@ -27,6 +27,14 @@ composition, and is stored in `woodles-landing-scene-v1`. the palette colors
 either scene. Field Notes keeps its own paper style and ignores the form
 axes; `field-notes.css` owns it.
 
+Field Notes carries two things the form axes never touch. The journal page
+(`field-journal.js`) takes its pane colours from Carillon's labels, not the
+palette. The window light over it is held under 0.2 combined opacity so the
+palette's grey text keeps its 4.5:1 where the band crosses the darkest pane;
+`e2e/accessibility.spec.ts` audits the paper in every palette, and axe can't see
+the light, so that bound is the guard. It is off under `prefers-reduced-motion`
+(still, not gone) and by the "window light" toggle (`woodles-landing-glass-v1`).
+
 ## the looks
 
 | theme | type | shape | material | motion | ground | weather |
