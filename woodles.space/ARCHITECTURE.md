@@ -1538,6 +1538,18 @@ The static landing page's today widget reads two of these locally — the
 commitments and the shelf — and, like `apps/letter`, hand-rolls the read;
 `packages/sync/src/landing.test.ts` pins its keys against the constants.
 
+Field Notes' journal page (`apps/landing/field-journal.js`) is the one place
+the landing *writes* into another app's data: a moment goes into Carillon's own
+ledger, `planner.observations.v1`, under the id Carillon would have given it
+(`observation-<date>@<start>`), so the sampler there and this page edit one
+record per interval, and a moment already holding details, a source or a
+`capturedAt` keeps them. Carillon's other tabs catch up through its own
+`followOtherTabs`; its sync pushes the moment the next time it opens. The page
+never touches Carillon's settings, Thinking About's shelf or Data's collections
+except to read them (labels, sampling hours and Rapid fire's lists), and it
+leaves a ledger it can't parse exactly as it found it. `landing.test.ts` pins the
+keys, the id, the kinds, labels and label colours against the planner's source.
+
 A third use of the sync spine, alongside each app's own blob and the public
 read path below. A **ledger** is the narrow surface one app publishes for
 *another app* to read — private data following one person between their own
@@ -1876,6 +1888,15 @@ search and Pin controls, a clock and widgets in a margin, and pinned rooms in a 
 phone layout turns the catalog into a single column. Personalize previews a
 scene immediately, then Apply stores it or Cancel returns to the saved scene.
 Personalize hides Desktop-only controls while Field Notes is showing.
+Under the header sits a two-page journal spread: on the left Carillon's
+momentary sample (the words, a colour label, and Rapid fire over Thinking About
+and Data's collections), on the right the day's moments ruled in order, with ‹ ›
+to page back. A fixed, click-through layer of "window light" lies over the page:
+a leaded lattice tinted with the person's own Carillon label colours, drawn once
+on a canvas with a band of light baked in and drifted by `transform` alone (a
+css mask and blur on the moving layers took software rendering from 60 fps to 6),
+placed by the hour, still under `prefers-reduced-motion`, and switched off by
+the header's "window light".
 The scene choice does not rewrite `woodles-theme`, `woodles-look`, or saved
 Desktop icon and widget positions; palettes supply color to both scenes.
 
@@ -2072,6 +2093,11 @@ keyboard, closed menus kept out of the tab order, sticky notes that grow, the
 banded default layout, the HomeSuite and today widgets reading their ledgers,
 the calendar flyout, following a dark system until a theme is chosen, and the
 what's-new dot.
+`field-notes-journal.spec.ts` covers the journal page against the built site:
+a moment landing in Carillon's ledger under Carillon's id and being edited in
+place, a rapid-fire round, the page following the ledger, a ledger it can't read
+left alone, sampling hours, and the light. The accessibility spec audits it in
+all fifteen palettes.
 
 The cross-app specs earn their cost in a way the route checks don't. The
 Carillon ↔ Thinking About one caught a bug no unit test could have: the shelf

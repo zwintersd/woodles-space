@@ -18,6 +18,23 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-21
+
+- **field notes is a journal page** — under the title, a two-page spread: on
+  the left carillon's "what's happening now?" with its colour labels and
+  rapid fire (over thinking about and your data collections), on the right the
+  day's moments ruled in order, with ‹ › to page back. a moment saved here is
+  written into carillon's own ledger under the id carillon would have given
+  it, so the sampler there and this page edit the same record, and carillon
+  shows it the next time it opens. your own labels and sampling hours are used;
+  outside them the page says so and waits.
+
+- **window light** — soft stained-glass light drifts over field notes: a leaded
+  lattice in your carillon label colours, two bands of it passing each other
+  slowly so the pattern shifts while you read, placed by the hour (low and gold
+  in the morning, rose by evening). it never takes a click, stands still with
+  reduced motion, and "window light" in the header puts it out.
+
 ## 2026-12-18
 
 - **prime counter steps by hand** — while the count is paused, ‹ and › on
