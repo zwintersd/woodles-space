@@ -25,6 +25,10 @@ so it's not easy to forget.
   somewhere else.
 - **easier to read in HomeSuite** — the selected folder's name and the
   "edited" label on file rows now have enough contrast in light and dark.
+- **whiteboard takes templates** — select things and "copy as template", give
+  it to an agent, paste the answer back. a short wizard asks for any pictures
+  the template wants, then everything lands as one group you can undo in one
+  step. it only adds; nothing already on the board changes.
 
 ## 2026-12-21
 
