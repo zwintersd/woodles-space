@@ -679,7 +679,7 @@ test('a relation menu adds to the open Collection through its owner and keeps lo
 
 for (const colorScheme of ['light', 'dark'] as const) {
 	test(`HomeSuite meets WCAG AA in the ${colorScheme} scheme, index and open`, async ({ page }) => {
-		await page.emulateMedia({ colorScheme });
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 		await page.goto('/homesuite');
 		await createCollection(page, /Media/);
 		await page.getByRole('button', { name: 'Actions for collection', exact: true }).click();
