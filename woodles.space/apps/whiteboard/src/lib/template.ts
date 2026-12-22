@@ -30,6 +30,7 @@ import {
 	now,
 	STACK_BEHAVIORS,
 	TINTS,
+	type CardItem,
 	type Label,
 	type StackBehavior,
 	type StackItem,
@@ -253,6 +254,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // ── Building ────────────────────────────────────────────────────────────
 
 const GAP = 24;
+/** Room for a connector's label to sit between two things, not under them. */
+const LABEL_GAP = 96;
+/** What a card wears around its text: padding, title and the chip row under it. */
+const CARD_CHROME = 104;
+const CARD_KIND = 16;
+/** Card width less its padding and border; a checklist's tick takes more. */
+const CARD_TEXT_WIDTH = 212;
+const TICK_INSET = 24;
+
+/** The height a card's text takes at this width. The page measures with its real fonts. */
+export type MeasureText = (text: string, width: number) => number;
+
+const estimateText: MeasureText = (text, width) => lines(text, Math.floor(width / 8)) * 24;
 const FRAME_PADDING = 24;
 const FRAME_HEADER = 56;
 const ROW_LIMIT = 4;
@@ -266,6 +280,8 @@ type Build = {
 	labels: Label[];
 	added: Label[];
 	z: number;
+	measure: MeasureText;
+	gap: number;
 };
 
 export type BuiltTemplate = {
@@ -278,9 +294,10 @@ export type BuiltTemplate = {
 };
 
 /** A picture nobody supplied keeps its place as a card saying what was wanted. */
-export function buildTemplate(document: WhiteboardDocument, template: Template, images: ReadonlyMap<number, FilledImage> = new Map()): BuiltTemplate {
-	const build: Build = { images, refs: new Map(), labels: [...document.labels], added: [], z: nextZ(document.items) };
-	const laid = flow(template.entries.map((entry) => layout(entry, build)));
+export function buildTemplate(document: WhiteboardDocument, template: Template, images: ReadonlyMap<number, FilledImage> = new Map(), measure: MeasureText = estimateText): BuiltTemplate {
+	const gap = template.connectors.some((connector) => connector.label) ? LABEL_GAP : GAP;
+	const build: Build = { images, refs: new Map(), labels: [...document.labels], added: [], z: nextZ(document.items), measure, gap };
+	const laid = flow(template.entries.map((entry) => layout(entry, build)), gap);
 	const connectors = template.connectors.flatMap((connector) => {
 		const from = build.refs.get(connector.from);
 		const to = build.refs.get(connector.to);
@@ -301,7 +318,7 @@ export function buildTemplate(document: WhiteboardDocument, template: Template, 
 }
 
 /** Rows of up to four, left to right, in the order they were written. */
-function flow(blocks: Block[]): Block {
+function flow(blocks: Block[], gap: number): Block {
 	const columns = Math.min(ROW_LIMIT, Math.max(1, Math.ceil(Math.sqrt(blocks.length))));
 	const items: WhiteboardItem[] = [];
 	let y = 0;
@@ -311,12 +328,12 @@ function flow(blocks: Block[]): Block {
 		let x = 0;
 		for (const entry of row) {
 			items.push(...entry.items.map((item) => shift(item, x, y)));
-			x += entry.width + GAP;
+			x += entry.width + gap;
 		}
-		width = Math.max(width, x - GAP);
-		y += Math.max(...row.map((entry) => entry.height)) + GAP;
+		width = Math.max(width, x - gap);
+		y += Math.max(...row.map((entry) => entry.height)) + gap;
 	}
-	return { items, width, height: Math.max(0, y - GAP) };
+	return { items, width, height: Math.max(0, y - gap) };
 }
 
 function shift(item: WhiteboardItem, x: number, y: number): WhiteboardItem {
@@ -353,15 +370,22 @@ function dress(item: WhiteboardItem, said: Said, build: Build): WhiteboardItem {
 	return dressed;
 }
 
+/** Tall enough that the text is never cut off above the chips. */
+function fitCard(card: CardItem, build: Build, inset = 0): CardItem {
+	if (!card.body) return card;
+	const text = build.measure(card.body, CARD_TEXT_WIDTH - inset);
+	return { ...card, height: Math.max(card.height, Math.ceil(text) + CARD_CHROME) };
+}
+
 function single(item: WhiteboardItem): Block {
 	return { items: [item], width: item.width, height: item.height };
 }
 
-function layout(entry: TemplateEntry, build: Build): Block {
+function layout(entry: TemplateEntry, build: Build, inset = 0): Block {
 	switch (entry.type) {
 		case 'card': {
-			const card = { ...createCard(0, 0, build.z++), title: entry.title, body: entry.body };
-			if (entry.body) card.height = Math.max(card.height, 82 + lines(entry.body, 30) * 20);
+			const card = fitCard({ ...createCard(0, 0, build.z++), title: entry.title, body: entry.body }, build, inset);
+			if (entry.kind) card.height += CARD_KIND;
 			return single(dress(card, entry, build));
 		}
 		case 'slip': {
@@ -378,8 +402,7 @@ function layout(entry: TemplateEntry, build: Build): Block {
 			const filled = build.images.get(entry.slot);
 			if (!filled) {
 				const card = { ...createCard(0, 0, build.z++), title: 'Picture wanted', body: [entry.ask, entry.caption].filter(Boolean).join('\n\n') };
-				card.height = Math.max(card.height, 82 + lines(card.body, 30) * 20);
-				return single(dress(card, entry, build));
+				return single(dress(fitCard(card, build, inset), entry, build));
 			}
 			const image = createImage(0, 0, filled.assetId, filled.name, filled.aspectRatio, build.z++);
 			if (entry.caption) {
@@ -397,7 +420,7 @@ function layout(entry: TemplateEntry, build: Build): Block {
 				...(entry.columns ? { columns: entry.columns } : {})
 			}, entry, build) as StackItem;
 			const cards = entry.cards.map((card) => {
-				const member = layout(card, build).items[0];
+				const member = layout(card, build, entry.behavior === 'checklist' ? TICK_INSET : 0).items[0];
 				return { ...member, x: STACK_INSET, y: STACK_GAP, stackId: stack.id, freePosition: { x: STACK_INSET, y: STACK_GAP } } as WhiteboardItem;
 			});
 			const filled: StackItem = { ...stack, cardIds: cards.map((card) => card.id) };
@@ -408,7 +431,7 @@ function layout(entry: TemplateEntry, build: Build): Block {
 			return { items: [{ ...filled, width: bounds.width, height }, ...cards], width: bounds.width, height };
 		}
 		case 'frame': {
-			const inner = flow(entry.items.map((child) => layout(child, build)));
+			const inner = flow(entry.items.map((child) => layout(child, build)), build.gap);
 			const frame = createFrame(0, 0, inner.width + FRAME_PADDING * 2, inner.height + FRAME_HEADER + FRAME_PADDING, 1);
 			const titled = dress({ ...frame, title: entry.title || frame.title }, entry, build);
 			return {

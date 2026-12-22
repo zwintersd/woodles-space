@@ -81,6 +81,17 @@ describe('buildTemplate', () => {
 		expect(filled.items.find((item) => item.type === 'image')).toMatchObject({ assetId: 'image-1', caption: 'Lunch', width: 300, height: 178 });
 	});
 
+	it('sizes a card to its text and leaves room for connector labels', () => {
+		const built = buildTemplate(createEmptyBoard(), parseTemplate(wrap([
+			{ type: 'card', ref: 'a', title: 'One', body: 'words', status: 'Later' },
+			{ type: 'card', ref: 'b', title: 'Two', body: '' },
+			{ type: 'connector', from: 'a', to: 'b', label: 'then' }
+		]))!.template, new Map(), () => 200);
+		const [a, b] = built.items;
+		expect(a.height).toBe(304);
+		expect(b.x - (a.x + a.width)).toBe(96);
+	});
+
 	it('never lands on top of what is already there', () => {
 		const built = buildTemplate(createEmptyBoard(), template);
 		const taken = { x: -100, y: -100, width: 200, height: 200 };
