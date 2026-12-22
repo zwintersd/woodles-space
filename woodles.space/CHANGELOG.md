@@ -20,6 +20,11 @@ so it's not easy to forget.
 
 ## 2026-12-22
 
+- **the start menu stops pulling focus back** — it moves to the search box a
+  moment after opening, but now only if you haven't already tabbed or clicked
+  somewhere else.
+- **easier to read in HomeSuite** — the selected folder's name and the
+  "edited" label on file rows now have enough contrast in light and dark.
 - **whiteboard takes templates** — select things and "copy as template", give
   it to an agent, paste the answer back. a short wizard asks for any pictures
   the template wants, then everything lands as one group you can undo in one
