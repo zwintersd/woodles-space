@@ -12,6 +12,8 @@
 	import LetteringSurface from '$lib/LetteringSurface.svelte';
 	import CompositionPanel from '$lib/CompositionPanel.svelte';
 	import LayersPanel from '$lib/LayersPanel.svelte';
+	import TemplateWizard from '$lib/TemplateWizard.svelte';
+	import { buildTemplate, looksLikeTemplate, placeTemplate, templateFromSelection, type FilledImage, type ParsedTemplate } from '$lib/template';
 	import StackColumnsControl from '$lib/StackColumnsControl.svelte';
 	import { alignItems, compositionUnits, duplicateItems, expandGroups, groupItems, isLocked, orderedItems, reorderLayers, snapTranslation, tidyItems, unionBounds, type Alignment, type AlignmentGuide, type LayerMove } from '$lib/composition';
 	import { appearanceCss, patchAppearance, isAppearanceColor, MAX_SWATCHES, type AppearancePatch, type ItemAppearance } from '$lib/appearance';
@@ -346,6 +348,8 @@
 	let chromeAwake = $state(true);
 	let restTimer: ReturnType<typeof setTimeout> | null = null;
 	let shortcutsOpen = $state(false);
+	/** The template wizard: null when closed. A new `key` starts it over. */
+	let templating = $state<{ key: number; text: string; copyText: string } | null>(null);
 	let newViewpointName = $state('');
 	let renamingViewpointId = $state<string | null>(null);
 
@@ -650,7 +654,9 @@
 				{ id: 'layers', label: 'Show layers', context: 'artifact', group: 'view' },
 				{ id: 'duplicate-selection', label: 'Duplicate selection', shortcut: '⌘D', enabled: chosen.length > 0 },
 				{ id: 'delete-selection', label: chosen.length === 1 && only?.type === 'portal' ? 'Remove portal from board' : chosen.length === 1 ? 'Delete board item' : 'Remove selected items from board', enabled: chosen.length > 0 },
-				{ id: 'play-journey', label: 'Play journey', enabled: stops.length > 0, context: 'artifact', group: 'view' }
+				{ id: 'play-journey', label: 'Play journey', enabled: stops.length > 0, context: 'artifact', group: 'view' },
+				{ id: 'paste-template', label: 'Add from template' },
+				{ id: 'copy-template', label: 'Copy selection as template', enabled: chosen.length > 0 }
 			],
 			canUndo: canUndo(editHistory),
 			canRedo: canRedo(editHistory)
@@ -666,7 +672,7 @@
 	 */
 	const chromeResting = $derived(
 		view.restChrome && !chromeAwake && !drawer && !searchOpen && !shelfOpen &&
-		!shortcutsOpen && !viewOpen && !fileDragging && !styling && !arranging && !layersOpen && !localContext
+		!shortcutsOpen && !viewOpen && !fileDragging && !styling && !arranging && !layersOpen && !localContext && !templating
 	);
 	/**
 	 * The paper, which is fixed to the window, and the pattern, which is not.
@@ -991,6 +997,8 @@
 			case 'duplicate-selection': if (chosen.length) duplicateSelection(); break;
 			case 'delete-selection': if (chosen.length) deleteSelection(); break;
 			case 'play-journey': if (stops.length) beginJourney(); break;
+			case 'paste-template': openTemplate(); break;
+			case 'copy-template': void copyAsTemplate(); break;
 		}
 	}
 
@@ -1050,6 +1058,7 @@
 				{ id: 'spawn-collection', label: 'Collection', submenu: 'Spawn…', group: 'edit' as const, enabled: !isLocked(board.items, item), run: () => run('spawn-collection') }
 			] : []),
 			{ id: 'inspect', label: 'Edit details', group: 'edit', run: () => run('inspect') },
+			{ id: 'copy-template', label: 'Copy as template', group: 'edit', run: () => run('copy-template') },
 			{ id: 'duplicate-selection', label: items.length === 1 ? 'Duplicate item' : 'Duplicate selected items', group: 'edit', enabled: items.some((entry) => entry.type !== 'connector'), run: () => run('duplicate-selection') },
 			{ id: 'delete-selection', label: item?.type === 'portal' ? 'Remove portal from board' : items.length === 1 ? 'Delete board item' : 'Remove selected items from board', group: 'danger', detail: item?.type === 'portal' ? 'Keeps the destination board' : 'Undo to restore', run: () => run('delete-selection') }
 		] : [
@@ -1058,6 +1067,7 @@
 			{ id: 'add-lettering', label: 'Add lettering', group: 'edit', run: () => run('add-lettering') },
 			{ id: 'add-frame', label: 'Draw frame', group: 'edit', run: () => run('add-frame') },
 			{ id: 'add-stack', label: 'Add stack', group: 'edit', run: () => run('add-stack') },
+			{ id: 'paste-template', label: 'Add from template', group: 'edit', run: () => run('paste-template') },
 			{ id: 'board-appearance', label: 'Board appearance', group: 'view', run: () => run('board-appearance') },
 			{ id: 'fit-board', label: 'Fit board', group: 'view', run: () => run('fit-board') }
 		];
@@ -2745,6 +2755,10 @@
 	function handleKeydown(event: KeyboardEvent) {
 		if (localContext) return;
 		if (editingImage) return;
+		if (templating) {
+			if (event.key === 'Escape') { event.preventDefault(); closeTemplate(); }
+			return;
+		}
 		if (arranging) {
 			if (event.key === 'Escape') { event.preventDefault(); closeArrange(); }
 			return;
@@ -2969,8 +2983,74 @@
 		notice = '';
 	}
 
+	function openTemplate(text = '', copyText = '') {
+		closeAppearance(false);
+		closeArrange(false);
+		shelfOpen = false;
+		templating = { key: (templating?.key ?? 0) + 1, text, copyText };
+	}
+
+	function closeTemplate() {
+		templating = null;
+		void tick().then(() => canvasEl?.focus({ preventScroll: true }));
+	}
+
+	/** The chosen things, as a template to give an agent. */
+	async function copyAsTemplate() {
+		if (!chosen.length) return;
+		const text = templateFromSelection(board, selectedIds);
+		try {
+			await navigator.clipboard.writeText(text);
+			notice = 'Copied as a template. Give it to an agent, then paste the answer here.';
+		} catch {
+			openTemplate('', text);
+		}
+	}
+
+	/** Pictures are stored only now, so closing the wizard leaves nothing behind. */
+	async function addTemplate(parsed: ParsedTemplate, files: Map<number, File>) {
+		const boardId = board.board.id;
+		const images = new Map<number, FilledImage>();
+		const urls: Record<string, string> = {};
+		let failed = 0;
+		for (const [slot, file] of files) {
+			const source = URL.createObjectURL(file);
+			try {
+				const dimensions = await imageDimensions(source);
+				if (!dimensions.width || !dimensions.height) throw new Error('That image has no dimensions.');
+				const assetId = makeId('image');
+				await saveImageAsset({ id: assetId, name: file.name || 'image', blob: file, createdAt: now() });
+				images.set(slot, { assetId, name: file.name || 'image', aspectRatio: dimensions.width / dimensions.height });
+				urls[assetId] = source;
+			} catch {
+				URL.revokeObjectURL(source);
+				failed += 1;
+			}
+		}
+		if (board.board.id !== boardId) return;
+
+		const built = buildTemplate(board, parsed.template, images);
+		const size = viewport();
+		const centre = screenToWorld(board.camera, { x: size.width / 2, y: size.height / 2 });
+		const taken = board.items.filter((item) => item.type !== 'connector').map((item) => visualBoundsForItem(board.items, item));
+		const placed = placeTemplate(built, centre, taken);
+		imageUrls = { ...imageUrls, ...urls };
+		beginEdit();
+		board.labels = [...board.labels, ...built.labels];
+		setItems([...board.items, ...placed]);
+		placementChain = [];
+		selectedIds = placed.filter((item) => item.type !== 'connector' && !(isStackMember(item) && item.stackId)).map((item) => item.id);
+		closeTemplate();
+		const bounds = unionBounds(placed.filter((item) => selectedIds.includes(item.id)).map((item) => visualBoundsForItem(board.items, item)));
+		if (bounds) flyTo(cameraForBounds(bounds, viewport(), 96, 1), 'From a template');
+		notice = failed
+			? `Added. ${failed} ${failed === 1 ? 'image' : 'images'} could not be stored, so ${failed === 1 ? 'a card holds its place' : 'cards hold their places'}.`
+			: 'Added from the template. Undo takes it all back.';
+		scheduleSave();
+	}
+
 	function handlePaste(event: ClipboardEvent) {
-		if (localContext) return;
+		if (localContext || templating) return;
 		if (isTextTarget(event.target)) return;
 		const images = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'));
 		if (images.length) {
@@ -2982,6 +3062,11 @@
 		}
 
 		const text = event.clipboardData?.getData('text/plain') ?? '';
+		if (looksLikeTemplate(text)) {
+			event.preventDefault();
+			openTemplate(text);
+			return;
+		}
 		const items = inferCapture(text, sameOriginHosts());
 		if (!items.length) return;
 		event.preventDefault();
@@ -2991,6 +3076,7 @@
 	function handleDrop(event: DragEvent) {
 		event.preventDefault();
 		fileDragging = false;
+		if (templating) return;
 		const point = pointForEvent(event);
 		const files = [...(event.dataTransfer?.files ?? [])];
 		const images = files.filter((file) => file.type.startsWith('image/'));
@@ -3003,7 +3089,8 @@
 		// A link dragged out of a browser arrives as `text/uri-list`; a selection
 		// dragged out of a document arrives as plain text. Both are captures.
 		const dropped = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || '';
-		placeCapture(inferCapture(dropped, sameOriginHosts()), point);
+		if (looksLikeTemplate(dropped)) openTemplate(dropped);
+		else placeCapture(inferCapture(dropped, sameOriginHosts()), point);
 	}
 
 	/**
@@ -3595,6 +3682,7 @@
 		<button bind:this={layersButton} class:active={layersOpen} class="rail-button" aria-pressed={layersOpen} title="Find and unlock buried objects" onclick={() => layersOpen = !layersOpen}><span aria-hidden="true">▱</span>Layers</button>
 		<button class:active={drawer === 'places'} class="rail-button" aria-pressed={drawer === 'places'} title="Saved views and frames" onclick={() => (drawer = drawer === 'places' ? null : 'places')}><span aria-hidden="true">◈</span>Places</button>
 		<button class:active={drawer === 'journey'} class="rail-button" aria-pressed={drawer === 'journey'} title="Arrange a journey through the board" onclick={() => (drawer = drawer === 'journey' ? null : 'journey')}><span aria-hidden="true">⇉</span>Journey</button>
+		<button class="rail-button" title="Add things from a filled template" onclick={() => openTemplate()}><span aria-hidden="true">⊞</span>Template</button>
 		<button class="rail-button play" title="Play the journey (P)" onclick={() => beginJourney()}><span aria-hidden="true">▶</span>Play</button>
 	</div>
 
@@ -4352,6 +4440,12 @@
 		<p class="mode-note" data-whiteboard-ui>drag to make a frame</p>
 	{:else if tool === 'line' && connectorSourceId}
 		<p class="mode-note" data-whiteboard-ui>choose the other end</p>
+	{/if}
+
+	{#if templating && !playing}
+		{#key templating.key}
+			<TemplateWizard text={templating.text} copyText={templating.copyText} add={addTemplate} close={closeTemplate} />
+		{/key}
 	{/if}
 
 	<div class="veil" class:up={veil === 1} aria-hidden="true"></div>
