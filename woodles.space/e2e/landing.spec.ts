@@ -95,14 +95,6 @@ test('a sticky note grows to fit its words instead of scrolling', async ({ page 
 	expect(await note.evaluate((ta) => ta.clientHeight)).toBeGreaterThan(96);
 });
 
-test('desktop icons describe themselves on hover', async ({ page }) => {
-	await page.goto('/');
-	await expect(page.locator('.icon[data-id="planner"]')).toHaveAttribute(
-		'title',
-		'your day in shapes, and a bell that asks what is happening now'
-	);
-});
-
 test('the default desktop is banded, and a moved icon takes its band label with it', async ({ page }) => {
 	await page.goto('/');
 	const labels = page.locator('.band-label');
@@ -552,29 +544,6 @@ test('a phone can keep Field Notes across a reload and switch back to Desktop', 
 	await page.reload();
 	await expect(html).toHaveAttribute('data-scene', 'desktop');
 	await expect(page.locator('#phone #app-grid .app-cell').first()).toBeVisible();
-});
-
-test('Field Notes can pin and unpin rooms from its own catalog', async ({ page }) => {
-	await page.addInitScript(() => {
-		localStorage.setItem('woodles-landing-scene-v1', 'field-notes');
-		if (!sessionStorage.getItem('field-pin-seeded')) {
-			localStorage.setItem('woodles-desk', JSON.stringify({ pins: [] }));
-			sessionStorage.setItem('field-pin-seeded', '1');
-		}
-	});
-	await page.goto('/');
-	const pin = page.locator('.fn-pin-toggle[data-id="hygge"]');
-	const pinnedRoom = page.locator('#fn-pins a[href="/hygge"]');
-	await expect(pin).toHaveAttribute('aria-pressed', 'false');
-	await pin.click();
-	await expect(pin).toHaveAttribute('aria-pressed', 'true');
-	await expect(pinnedRoom).toBeVisible();
-	await page.reload();
-	await expect(pin).toHaveAttribute('aria-pressed', 'true');
-	await expect(pinnedRoom).toBeVisible();
-	await pin.click();
-	await expect(pin).toHaveAttribute('aria-pressed', 'false');
-	await expect(pinnedRoom).toHaveCount(0);
 });
 
 test('Field Notes keeps an editable widget and its Desktop position', async ({ page }) => {

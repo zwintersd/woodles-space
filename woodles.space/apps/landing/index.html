@@ -5678,7 +5678,8 @@
       if (open) {
         closeAll('start');
         /* unless something else took over in the meantime */
-        setTimeout(() => { if (body.classList.contains('start-open')) search.focus(); }, 120);
+        const from = document.activeElement;
+        setTimeout(() => { if (body.classList.contains('start-open') && document.activeElement === from) search.focus(); }, 120);
       }
       else { search.value = ''; renderStart(''); }
     }

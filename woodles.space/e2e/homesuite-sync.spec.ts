@@ -43,7 +43,7 @@ test.describe('HomeSuite sync', () => {
 		await deskPage.getByRole('button', { name: '＋ New', exact: true }).click();
 		await deskPage.getByRole('menuitem', { name: /Document/ }).click();
 		await expect(deskPage.locator('iframe.native-surface')).toBeVisible();
-		await deskPage.getByRole('button', { name: '← All things' }).click();
+		await deskPage.getByRole('button', { name: 'HomeSuite index' }).click();
 		await expect(deskPage.locator('.artifact-row')).toHaveCount(1);
 		await connect(deskPage);
 		await expect(deskPage.getByRole('dialog', { name: 'Sync HomeSuite' }).getByRole('status')).toContainText('Synced at');

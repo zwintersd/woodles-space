@@ -18,6 +18,14 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-22
+
+- **the start menu stops pulling focus back** — it moves to the search box a
+  moment after opening, but now only if you haven't already tabbed or clicked
+  somewhere else.
+- **easier to read in HomeSuite** — the selected folder's name and the
+  "edited" label on file rows now have enough contrast in light and dark.
+
 ## 2026-12-21
 
 - **field notes is a journal page** — under the title, a two-page spread: on

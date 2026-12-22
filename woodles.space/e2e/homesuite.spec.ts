@@ -35,7 +35,7 @@ function openId(page: Page): string {
 }
 
 async function backToIndex(page: Page): Promise<void> {
-	await page.getByRole('button', { name: '← All things' }).click();
+	await page.getByRole('button', { name: 'HomeSuite index' }).click();
 	await expect(page).toHaveURL(/\/homesuite\/?$/);
 	await expect(page.locator('iframe.native-surface')).toHaveCount(0);
 }
@@ -44,7 +44,7 @@ test('HomeSuite creates and reopens native documents and boards from one index',
 	await page.goto('/');
 	await page.locator('a[href="/homesuite"]:visible').first().click();
 	await expect(page).toHaveURL(/\/homesuite\/?$/);
-	await expect(page.getByRole('heading', { name: /All your things/ })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'HomeSuite', level: 1 })).toBeVisible();
 
 	await create(page, 'Document');
 	await expect(page.locator('iframe.native-surface')).toHaveAttribute('src', /\/write\?draft=.*homesuite=1/);
@@ -65,7 +65,7 @@ test('HomeSuite creates and reopens native documents and boards from one index',
 	await page.getByRole('button', { name: /Commands/ }).click();
 	await expect(page.getByRole('dialog', { name: 'HomeSuite commands' })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: /Collections/ }).click();
+	await page.getByRole('button', { name: /^Collections/ }).click();
 	await expect(page.getByRole('heading', { name: 'A place for your next thing.' })).toBeVisible();
 });
 
