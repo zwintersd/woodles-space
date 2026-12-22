@@ -18,6 +18,13 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-22
+
+- **whiteboard takes templates** — select things and "copy as template", give
+  it to an agent, paste the answer back. a short wizard asks for any pictures
+  the template wants, then everything lands as one group you can undo in one
+  step. it only adds; nothing already on the board changes.
+
 ## 2026-12-21
 
 - **field notes is a journal page** — under the title, a two-page spread: on
