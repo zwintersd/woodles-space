@@ -3007,6 +3007,22 @@
 		}
 	}
 
+	/** A hidden textarea set like a card's body, so a template's cards can be sized to their text. */
+	function cardTextRuler() {
+		const ruler = document.createElement('textarea');
+		ruler.rows = 1;
+		ruler.style.cssText = 'position:absolute;visibility:hidden;height:0;padding:0;border:0;overflow:hidden;font-family:var(--font-body,ui-sans-serif,sans-serif);font-size:14px;line-height:1.5';
+		canvasEl?.appendChild(ruler);
+		return {
+			measure(text: string, width: number) {
+				ruler.style.width = `${width}px`;
+				ruler.value = text;
+				return ruler.scrollHeight;
+			},
+			done: () => ruler.remove()
+		};
+	}
+
 	/** Pictures are stored only now, so closing the wizard leaves nothing behind. */
 	async function addTemplate(parsed: ParsedTemplate, files: Map<number, File>) {
 		const boardId = board.board.id;
@@ -3029,7 +3045,11 @@
 		}
 		if (board.board.id !== boardId) return;
 
-		const built = buildTemplate(board, parsed.template, images);
+		await document.fonts?.ready;
+		if (board.board.id !== boardId) return;
+		const ruler = cardTextRuler();
+		const built = buildTemplate(board, parsed.template, images, ruler.measure);
+		ruler.done();
 		const size = viewport();
 		const centre = screenToWorld(board.camera, { x: size.width / 2, y: size.height / 2 });
 		const taken = board.items.filter((item) => item.type !== 'connector').map((item) => visualBoundsForItem(board.items, item));

@@ -29,6 +29,8 @@ so it's not easy to forget.
   it to an agent, paste the answer back. a short wizard asks for any pictures
   the template wants, then everything lands as one group you can undo in one
   step. it only adds; nothing already on the board changes.
+- **templated cards fit their text** — no more last line cut off above the
+  status chip, and labelled connectors get room to be read.
 
 ## 2026-12-21
 
