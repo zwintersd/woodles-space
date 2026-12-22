@@ -73,13 +73,14 @@ describe('sim — performance', () => {
 	// The whole reason world.ts exists. Through the Book's runes this took ~33s;
 	// the budget here is incremental-core's own, and generous against CI.
 	it('ten hours of game time runs inside the budget', { timeout: 60_000 }, () => {
-		const t0 = performance.now();
+		const start = process.cpuUsage();
 		simulate(witnessOnly(), { duration: 10 * HOUR, seed: 1, sampleEvery: 60 });
-		const ms = performance.now() - t0;
-		// Typically ~1.3s. The bar is deliberately loose against a loaded CI box:
-		// the claim being defended is "usable for sweeping a constant", not a
-		// specific number, and a wall-clock assertion that flakes is worse than
-		// no assertion at all. Before world.ts this took ~33,500ms.
+		const { user, system } = process.cpuUsage(start);
+		const ms = (user + system) / 1000;
+		// CPU time, not wall clock: `pnpm test` runs many packages at once, and
+		// time spent waiting for a core says nothing about this code. The bar is
+		// deliberately loose: the claim being defended is "usable for sweeping a
+		// constant", not a specific number. Before world.ts this took ~33,500ms.
 		expect(ms).toBeLessThan(15000);
 	});
 });
