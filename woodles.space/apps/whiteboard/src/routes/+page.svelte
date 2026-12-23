@@ -14,6 +14,7 @@
 	import LayersPanel from '$lib/LayersPanel.svelte';
 	import TemplateWizard from '$lib/TemplateWizard.svelte';
 	import { buildTemplate, looksLikeTemplate, placeTemplate, templateFromSelection, type FilledImage, type ParsedTemplate } from '$lib/template';
+	import { applyRevision } from '$lib/revision';
 	import StackColumnsControl from '$lib/StackColumnsControl.svelte';
 	import { alignItems, compositionUnits, duplicateItems, expandGroups, groupItems, isLocked, orderedItems, reorderLayers, snapTranslation, tidyItems, unionBounds, type Alignment, type AlignmentGuide, type LayerMove } from '$lib/composition';
 	import { appearanceCss, patchAppearance, isAppearanceColor, MAX_SWATCHES, type AppearancePatch, type ItemAppearance } from '$lib/appearance';
@@ -656,7 +657,8 @@
 				{ id: 'delete-selection', label: chosen.length === 1 && only?.type === 'portal' ? 'Remove portal from board' : chosen.length === 1 ? 'Delete board item' : 'Remove selected items from board', enabled: chosen.length > 0 },
 				{ id: 'play-journey', label: 'Play journey', enabled: stops.length > 0, context: 'artifact', group: 'view' },
 				{ id: 'paste-template', label: 'Add from template' },
-				{ id: 'copy-template', label: 'Copy selection as template', enabled: chosen.length > 0 }
+				{ id: 'copy-template', label: 'Copy selection as template', enabled: chosen.length > 0 },
+				{ id: 'copy-editing', label: 'Copy selection for editing', enabled: chosen.length > 0 }
 			],
 			canUndo: canUndo(editHistory),
 			canRedo: canRedo(editHistory)
@@ -999,6 +1001,7 @@
 			case 'play-journey': if (stops.length) beginJourney(); break;
 			case 'paste-template': openTemplate(); break;
 			case 'copy-template': void copyAsTemplate(); break;
+			case 'copy-editing': void copyAsTemplate(true); break;
 		}
 	}
 
@@ -1059,6 +1062,7 @@
 			] : []),
 			{ id: 'inspect', label: 'Edit details', group: 'edit', run: () => run('inspect') },
 			{ id: 'copy-template', label: 'Copy as template', group: 'edit', run: () => run('copy-template') },
+			{ id: 'copy-editing', label: 'Copy for editing', group: 'edit', run: () => run('copy-editing') },
 			{ id: 'duplicate-selection', label: items.length === 1 ? 'Duplicate item' : 'Duplicate selected items', group: 'edit', enabled: items.some((entry) => entry.type !== 'connector'), run: () => run('duplicate-selection') },
 			{ id: 'delete-selection', label: item?.type === 'portal' ? 'Remove portal from board' : items.length === 1 ? 'Delete board item' : 'Remove selected items from board', group: 'danger', detail: item?.type === 'portal' ? 'Keeps the destination board' : 'Undo to restore', run: () => run('delete-selection') }
 		] : [
@@ -2995,26 +2999,31 @@
 		void tick().then(() => canvasEl?.focus({ preventScroll: true }));
 	}
 
-	/** The chosen things, as a template to give an agent. */
-	async function copyAsTemplate() {
+	/** The chosen things for an agent: as a template for more like them, or to be edited and brought back. */
+	async function copyAsTemplate(editing = false) {
 		if (!chosen.length) return;
-		const text = templateFromSelection(board, selectedIds);
+		const text = templateFromSelection(board, selectedIds, editing);
+		const doors = !editing && chosen.some((item) => item.type === 'portal') ? ' Portals were left out.' : '';
 		try {
 			await navigator.clipboard.writeText(text);
-			notice = 'Copied as a template. Give it to an agent, then paste the answer here.';
+			notice = editing
+				? 'Copied for editing. Tell an agent what to change, then paste the answer here to review it.'
+				: `Copied as a template. Give it to an agent, then paste the answer here.${doors}`;
 		} catch {
 			openTemplate('', text);
 		}
 	}
 
-	/** A hidden textarea set like a card's body, so a template's cards can be sized to their text. */
-	function cardTextRuler() {
+	/** A hidden textarea set like each kind of text, so what a template adds can be sized to its words. */
+	function textRuler() {
 		const ruler = document.createElement('textarea');
 		ruler.rows = 1;
-		ruler.style.cssText = 'position:absolute;visibility:hidden;height:0;padding:0;border:0;overflow:hidden;font-family:var(--font-body,ui-sans-serif,sans-serif);font-size:14px;line-height:1.5';
+		ruler.style.cssText = 'position:absolute;visibility:hidden;height:0;padding:0;border:0;overflow:hidden';
+		const faces = { card: '14px/1.5 var(--font-body,ui-sans-serif,sans-serif)', slip: '14px/22px var(--font-body,ui-sans-serif,sans-serif)', lettering: '32px/1.3 Georgia,serif' };
 		canvasEl?.appendChild(ruler);
 		return {
-			measure(text: string, width: number) {
+			measure(text: string, width: number, kind: keyof typeof faces) {
+				ruler.style.font = faces[kind];
 				ruler.style.width = `${width}px`;
 				ruler.value = text;
 				return ruler.scrollHeight;
@@ -3024,8 +3033,7 @@
 	}
 
 	/** Pictures are stored only now, so closing the wizard leaves nothing behind. */
-	async function addTemplate(parsed: ParsedTemplate, files: Map<number, File>) {
-		const boardId = board.board.id;
+	async function storePictures(files: Map<number, File>) {
 		const images = new Map<number, FilledImage>();
 		const urls: Record<string, string> = {};
 		let failed = 0;
@@ -3043,11 +3051,47 @@
 				failed += 1;
 			}
 		}
-		if (board.board.id !== boardId) return;
-
 		await document.fonts?.ready;
+		return { images, urls, failed };
+	}
+
+	function unstored(failed: number): string {
+		return `${failed} ${failed === 1 ? 'image' : 'images'} could not be stored, so ${failed === 1 ? 'a card holds its place' : 'cards hold their places'}.`;
+	}
+
+	/** Does the accepted rows of an edited copy, as one step to undo. */
+	async function reviseFromTemplate(parsed: ParsedTemplate, accepted: Set<string>, files: Map<number, File>) {
+		const boardId = board.board.id;
+		const { images, urls, failed } = await storePictures(files);
 		if (board.board.id !== boardId) return;
-		const ruler = cardTextRuler();
+		const ruler = textRuler();
+		const size = viewport();
+		const centre = screenToWorld(board.camera, { x: size.width / 2, y: size.height / 2 });
+		const result = applyRevision(board, parsed.template, accepted, { images, measure: ruler.measure, centre });
+		ruler.done();
+		imageUrls = { ...imageUrls, ...urls };
+		beginEdit();
+		for (const item of board.items) {
+			if (item.type === 'image' && !result.document.items.some((other) => other.type === 'image' && other.assetId === item.assetId)) pendingAssetDeletes.add(item.assetId);
+		}
+		board.labels = result.document.labels;
+		board.journey = result.document.journey;
+		setItems(result.document.items);
+		placementChain = [];
+		connectorSourceId = null;
+		selectedIds = result.added.filter((id) => board.items.some((item) => item.id === id && !(isStackMember(item) && item.stackId)));
+		closeTemplate();
+		const bounds = unionBounds(board.items.filter((item) => result.touched.includes(item.id)).map((item) => visualBoundsForItem(board.items, item)));
+		if (bounds) flyTo(cameraForBounds(bounds, viewport(), 96, 1), 'Reviewed changes');
+		notice = ['Changes made. Undo takes them all back.', ...result.notes, ...(failed ? [unstored(failed)] : [])].join(' ');
+		scheduleSave();
+	}
+
+	async function addTemplate(parsed: ParsedTemplate, files: Map<number, File>) {
+		const boardId = board.board.id;
+		const { images, urls, failed } = await storePictures(files);
+		if (board.board.id !== boardId) return;
+		const ruler = textRuler();
 		const built = buildTemplate(board, parsed.template, images, ruler.measure);
 		ruler.done();
 		const size = viewport();
@@ -3064,7 +3108,7 @@
 		const bounds = unionBounds(placed.filter((item) => selectedIds.includes(item.id)).map((item) => visualBoundsForItem(board.items, item)));
 		if (bounds) flyTo(cameraForBounds(bounds, viewport(), 96, 1), 'From a template');
 		notice = failed
-			? `Added. ${failed} ${failed === 1 ? 'image' : 'images'} could not be stored, so ${failed === 1 ? 'a card holds its place' : 'cards hold their places'}.`
+			? `Added. ${unstored(failed)}`
 			: 'Added from the template. Undo takes it all back.';
 		scheduleSave();
 	}
@@ -4464,7 +4508,7 @@
 
 	{#if templating && !playing}
 		{#key templating.key}
-			<TemplateWizard text={templating.text} copyText={templating.copyText} add={addTemplate} close={closeTemplate} />
+			<TemplateWizard {board} text={templating.text} copyText={templating.copyText} add={addTemplate} revise={reviseFromTemplate} close={closeTemplate} />
 		{/key}
 	{/if}
 

@@ -40,6 +40,17 @@ describe('parseTemplate', () => {
 		expect(parsed.template.entries[0]).toMatchObject({ type: 'stack', cards: [{ title: 'kept' }] });
 	});
 
+	it('says so when it cuts something short', () => {
+		const long = 'only when the first assumption still holds true';
+		const parsed = parseTemplate(wrap([
+			{ type: 'slip', ref: 'a', text: 'a', status: long, labels: [long] },
+			{ type: 'slip', ref: 'b', text: 'x'.repeat(12_000) },
+			{ type: 'connector', from: 'a', to: 'b', label: long }
+		]))!;
+		expect(parsed.problems).toHaveLength(4);
+		expect(parsed.problems.every((problem) => /was cut to/.test(problem))).toBe(true);
+	});
+
 	it('reads its own blank template cleanly', () => {
 		const parsed = parseTemplate(blankTemplate())!;
 		expect(parsed.problems).toEqual([]);
