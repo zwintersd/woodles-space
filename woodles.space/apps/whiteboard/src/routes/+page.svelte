@@ -1250,7 +1250,12 @@
 		if (Math.abs(item.height - height) < 1) return;
 		const growth = (height - item.height) / 2;
 		const shift = rotatePoint({ x: 0, y: growth }, rotationOf(item));
-		updateItem(item.id, { x: item.x + shift.x, y: item.y - growth + shift.y, height }, true);
+		const fitted = { x: item.x + shift.x, y: item.y - growth + shift.y, height };
+		if (dirty) { updateItem(item.id, fitted, true); return; }
+		// Measuring is not editing. Saving it on its own would make opening a board
+		// look like a change to other tabs and to sync; the next real edit carries it.
+		if (isLocked(board.items, item)) return;
+		board.items = board.items.map((other) => (other.id === item.id ? ({ ...other, ...fitted } as WhiteboardItem) : other));
 	}
 	/** What the dock (and paste, and the image picker) added in the current run, for stacking the next one. */
 	let placementChain: Placed[] = [];

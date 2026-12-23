@@ -29,7 +29,7 @@ async function openSeeded(page: Page) {
 
 async function copyForEditing(page: Page) {
 	await page.keyboard.press('ControlOrMeta+a');
-	await page.locator('.board-item.frame').first().click({ button: 'right', position: { x: 12, y: 12 } });
+	await page.locator('.board-item.stack').last().click({ button: 'right', position: { x: 60, y: 150 } });
 	await page.getByRole('menuitem', { name: 'Copy for editing' }).click();
 	await expect(page.getByText('Copied for editing.')).toBeVisible();
 	const text = await page.evaluate(() => navigator.clipboard.readText());

@@ -26,6 +26,9 @@ so it's not easy to forget.
   stacks and frames, new things, removals. removals start unticked, and so does
   anything you edited in the meantime. whatever the reply leaves out stays as
   it is, and one undo takes it all back.
+- **opening a board no longer counts as editing it** — whiteboard re-measured
+  its slips and lettering on open and saved the result, so a second tab could
+  push your work into a recovery copy. measuring now waits for a real edit.
 - **templates say what they cut** — a label or status too long to fit is
   mentioned before you add it, and slips and lettering get their real height.
 
