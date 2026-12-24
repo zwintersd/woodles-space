@@ -1,10 +1,19 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import { blanksIn, STARTERS, starterKit, suggestBlank, type Kit } from './kits';
 	import type { WhiteboardDocument } from './model';
 	import { isRevision, planRevision, type RevisionPlan, type RevisionRow } from './revision';
 	import { blankTemplate, parseTemplate, type ParsedTemplate, type TemplateEntry } from './template';
 
-	let { board, text = '', copyText = '', add, revise, close }: {
+	let { board, text = '', copyText = '', saving = null, kits, add, revise, use, save, rename, remove, close }: {
+		/** The selection about to be saved as a template, if that is why this is open. */
+		saving?: { name: string; count: number; blanks: string[] } | null;
+		kits: Kit[];
+		use: (kit: Kit, answers: Record<string, string>) => Promise<void>;
+		/** Each says what went wrong, or nothing. */
+		save: (name: string) => string | null;
+		rename: (id: string, name: string) => string | null;
+		remove: (id: string) => string | null;
 		/** The board a reply is read against: ids in it are matched to what is here. */
 		board: WhiteboardDocument;
 		/** A template that arrived by paste or drop, if one did. */
@@ -33,6 +42,14 @@
 	let message = $state('');
 	let busy = $state(false);
 	let panel: HTMLDivElement;
+	// svelte-ignore state_referenced_locally
+	let newName = $state(saving?.name ?? '');
+	/** The saved template whose blanks are being asked for. */
+	let filling = $state.raw<Kit | null>(null);
+	let answers = $state<Record<string, string>>({});
+	let renamingId = $state<string | null>(null);
+	let doomedId = $state<string | null>(null);
+	const blanks = $derived(filling ? blanksIn(filling.items) : []);
 
 	const images = $derived(parsed?.template.images ?? []);
 	const asking = $derived(images[step] ?? null);
@@ -42,7 +59,7 @@
 	const problems = $derived([...(parsed?.problems ?? []), ...(plan?.problems ?? [])]);
 	const counts = $derived(tally(parsed?.template.entries ?? []));
 
-	onMount(() => panel.focus({ preventScroll: true }));
+	onMount(() => { if (!saving) panel.focus({ preventScroll: true }); });
 	onDestroy(() => Object.values(previews).forEach((url) => URL.revokeObjectURL(url)));
 
 	function tally(entries: TemplateEntry[], into: Map<string, number> = new Map()): Map<string, number> {
@@ -53,6 +70,45 @@
 		}
 		return into;
 	}
+
+	async function choose(kit: Kit) {
+		if (busy) return;
+		const asks = blanksIn(kit.items);
+		if (asks.length) {
+			message = '';
+			answers = Object.fromEntries(asks.map((name) => [name, suggestBlank(name)]));
+			filling = kit;
+			return;
+		}
+		busy = true;
+		await use(kit, {});
+	}
+
+	async function fillIn(event: SubmitEvent) {
+		event.preventDefault();
+		if (!filling || busy) return;
+		busy = true;
+		await use(filling, { ...answers });
+	}
+
+	function keep(event: SubmitEvent) {
+		event.preventDefault();
+		message = save(newName) ?? '';
+	}
+
+	function renameTo(kit: Kit, name: string) {
+		renamingId = null;
+		if (name.trim() && name.trim() !== kit.name) message = rename(kit.id, name) ?? '';
+	}
+
+	function removeKit(kit: Kit) {
+		if (doomedId !== kit.id) { doomedId = kit.id; return; }
+		doomedId = null;
+		message = remove(kit.id) ?? `“${kit.name}” deleted.`;
+	}
+
+	/** Puts the caret where the dialog has just opened a field. */
+	function begin(node: HTMLInputElement) { node.focus({ preventScroll: true }); node.select(); }
 
 	function planFor(next: ParsedTemplate | null): RevisionPlan | null {
 		return next && isRevision(board, next.template) ? planRevision(board, next.template) : null;
@@ -118,7 +174,7 @@
 		if (parsed && asking) {
 			event.preventDefault();
 			supply([...(event.clipboardData?.files ?? [])][0]);
-		} else if (!parsed && !(event.target instanceof HTMLTextAreaElement)) {
+		} else if (!parsed && !saving && !filling && !(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) {
 			event.preventDefault();
 			read(event.clipboardData?.getData('text/plain') ?? '');
 		}
@@ -146,13 +202,59 @@
 		ondrop={(event) => { event.preventDefault(); event.stopPropagation(); supply(event.dataTransfer?.files[0]); }}
 	>
 		<header>
-			<h2>{plan ? 'Review changes' : parsed ? parsed.template.title || 'From a template' : 'Template'}</h2>
+			<h2>{saving ? 'Save as template' : filling ? filling.name : plan ? 'Review changes' : parsed ? parsed.template.title || 'From a template' : 'Template'}</h2>
 			<button class="close" aria-label="Close template" onclick={close}>×</button>
 		</header>
 
-		{#if !parsed}
+		{#if saving}
+			<form onsubmit={keep}>
+				<label class="ask-for">Name <input use:begin type="text" maxlength="80" bind:value={newName} /></label>
+				<p>{saving.count} {saving.count === 1 ? 'thing' : 'things'}, kept as they are arranged.</p>
+				{#if saving.blanks.length}
+					<p>It will ask for: {saving.blanks.join(', ')}.</p>
+				{:else}
+					<p>To be asked for something each time, write it like <code>{'{{project}}'}</code> in the text before you save.</p>
+				{/if}
+				<footer><button type="button" onclick={close}>Cancel</button><button class="primary" type="submit">Save template</button></footer>
+			</form>
+		{:else if filling}
+			<form onsubmit={fillIn}>
+				{#each blanks as name, index (name)}
+					{#if index === 0}<label class="ask-for">{name} <input use:begin type="text" maxlength="200" bind:value={answers[name]} /></label>
+					{:else}<label class="ask-for">{name} <input type="text" maxlength="200" bind:value={answers[name]} /></label>{/if}
+				{/each}
+				<small>Anything left empty stays marked on the board.</small>
+				<footer><button type="button" onclick={() => (filling = null)}>Back</button><button class="primary" type="submit" disabled={busy}>Add to board</button></footer>
+			</form>
+		{:else if !parsed}
+			{#if !copyText}
+				{#if kits.length}
+					<h3>Saved</h3>
+					<ul class="kits">
+						{#each kits as kit (kit.id)}
+							<li>
+								{#if renamingId === kit.id}
+									<input use:begin type="text" maxlength="80" aria-label={`New name for ${kit.name}`} value={kit.name}
+										onblur={(event) => { if (renamingId === kit.id) renameTo(kit, event.currentTarget.value); }}
+										onkeydown={(event) => {
+											if (event.key === 'Enter') renameTo(kit, event.currentTarget.value);
+											else if (event.key === 'Escape') { event.stopPropagation(); renamingId = null; }
+										}} />
+								{:else}
+									<button class="kit" onclick={() => choose(kit)}>{kit.name}</button>
+									<button class="quiet" aria-label={`Rename ${kit.name}`} onclick={() => { doomedId = null; renamingId = kit.id; }}>Rename</button>
+									<button class="quiet" aria-label={doomedId === kit.id ? `Really delete ${kit.name}` : `Delete ${kit.name}`} onclick={() => removeKit(kit)} onblur={() => { if (doomedId === kit.id) doomedId = null; }}>{doomedId === kit.id ? 'Really?' : 'Delete'}</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<h3>Starters</h3>
+				<div class="starters">{#each STARTERS as starter (starter.id)}<button onclick={() => choose(starterKit(starter))}>{starter.name}</button>{/each}</div>
+				<h3>From an agent</h3>
+			{/if}
 			<p>Paste a filled template to add it, or an edited copy to review its changes.</p>
-			<textarea aria-label="Template" rows="10" value={draft} oninput={(event) => (draft = event.currentTarget.value)} placeholder={'{ "whiteboard": "template/1", "items": [ … ] }'}></textarea>
+			<textarea aria-label="Template" rows={copyText ? 10 : 5} value={draft} oninput={(event) => (draft = event.currentTarget.value)} placeholder={'{ "whiteboard": "template/1", "items": [ … ] }'}></textarea>
 			<footer>
 				<button onclick={copyBlank}>Copy a blank template</button>
 				<button class="primary" disabled={!draft.trim()} onclick={() => read(draft)}>Continue</button>
@@ -251,6 +353,17 @@
 	.field ins { margin-top: 2px; background: #e5efe0; color: #40624f; text-decoration: none; }
 	.note { color: #806e65; font-size: 12px; }
 	.note.warn { color: #8a4b3f; }
+	h3 { margin: 14px 0 6px; font: 15px Georgia, serif; }
+	.kits { margin: 0; padding: 0; list-style: none; }
+	.kits li { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+	.kit { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+	.quiet { border-color: transparent; background: transparent; color: #806e65; padding-inline: 8px; }
+	.starters { display: flex; flex-wrap: wrap; gap: 6px; }
+	button:hover:not(:disabled):not(.primary) { background: #eadbd7; }
+	input[type=text] { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid #dfd2c5; border-radius: 8px; background: #fff; color: #584b44; font: inherit; }
+	input[type=text]:focus-visible { outline: 2px solid #a66670; outline-offset: 2px; }
+	.ask-for { display: grid; gap: 6px; margin: 10px 0; }
+	code { padding: 1px 5px; border-radius: 5px; background: #f3e7df; }
 	.counts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
 	.counts li { padding: 3px 10px; border-radius: 999px; background: #f3e7df; }
 	.problems { padding-left: 18px; color: #8a4b3f; }

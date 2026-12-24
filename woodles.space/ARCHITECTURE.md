@@ -1131,6 +1131,20 @@ rows only, as one undoable edit. A field or item the reply leaves out is left
 alone, only an explicit `remove` removes, and a stamp that no longer matches
 starts its row unticked.
 
+**Layouts** (`layouts.ts`) knows only boxes and the lines between them, so
+templates, revisions and "Arrange as" (`arrange.ts`) share it. Connectors are
+straight, middle to middle, and painted underneath, so flow and tree rank
+things along the lines and then widen the gaps until as few as possible run
+behind something else. A line that ends inside a frame or stack counts as
+ending at it. Given no layout, connected things flow and the rest is a grid.
+
+**Saved templates** (`kits.ts`, `woodles.whiteboard.kits.v1`) are not template
+text: they keep real board items, so sizes, looks and pictures come back as
+they were. They carry the board's schema version and go through its upgrade.
+Pictures are shared by asset id, so whatever deletes a picture has to ask
+`kitLibrary.assets()` first. The shelf is per device; HomeSuite sync does not
+carry it.
+
 `whiteboard` also joined `HANDOFF_TARGETS`, so another Woodle can hand this
 board material; the queue is drained once on open and filed in the Inbox,
 because a handoff is a capture that happened somewhere else. Each target keeps

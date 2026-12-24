@@ -8,6 +8,7 @@
  * left alone, and only an explicit "remove" is ever read as one.
  */
 
+import { arrangeItems, growFrames, solid } from './arrange';
 import { isLocked, unionBounds } from './composition';
 import { boundsForItem, extractCardFromStack, insertCardIntoStack, intersects, removeItems, repairDocument, visualBoundsForItem } from './geometry';
 import { frameContains, itemLabel } from './navigation';
@@ -29,14 +30,15 @@ import {
 	estimateText,
 	fitCard,
 	flat,
-	flow,
 	FRAME_HEADER,
 	FRAME_PADDING,
 	GAP,
 	homeOf,
 	labelIdsFor,
 	layoutAll,
+	linesBetween,
 	placeTemplate,
+	setOut,
 	shift,
 	startBuild,
 	TICK_INSET,
@@ -63,6 +65,9 @@ export type RevisionRow = {
 	on: boolean;
 };
 export type RevisionPlan = { rows: RevisionRow[]; problems: string[] };
+
+/** Between things in a frame when a line there has words on it. */
+const LABEL_ROOM = 96;
 
 type Container = Extract<TemplateEntry, { type: 'stack' | 'frame' }>;
 type Placed = { entry: TemplateEntry; parent: Container | null; listed: Listing };
@@ -287,6 +292,7 @@ export function planRevision(document: WhiteboardDocument, template: Template): 
 			if (destination && isLocked(document.items, destination)) aside.push(`“${itemLabel(destination)}” is locked, so “${base.name}” stays where it is.`);
 			else fields.push({ name: 'Place', before: home ? nameOf(home) : 'the open board', after: place(parent) });
 		}
+		if (entry.type === 'frame' && entry.layout && gives(entry, 'layout')) fields.push({ name: 'Layout', before: '', after: entry.layout });
 		const swap = item.type === 'stack' ? reordered(item, entry) : null;
 		if (item.type === 'stack' && swap) {
 			fields.push({ name: 'Order', before: item.cardIds.filter((id) => swap.includes(id)).map(nameOf).join(' · '), after: swap.map(nameOf).join(' · ') });
@@ -350,6 +356,8 @@ export function applyRevision(original: WhiteboardDocument, template: Template, 
 	const measure = options.measure ?? estimateText;
 	const build = startBuild(document, template, options.images ?? new Map(), measure);
 	const entries = read(template);
+	// A ref given to something already here still means it.
+	for (const { entry } of entries) if (entry.target && entry.ref) build.refs.set(entry.ref, entry.target);
 	const allowed = new Set(planRevision(before, template).rows.filter((row) => accepted.has(row.key)).map((row) => row.key));
 	const notes: string[] = [];
 	const touched = new Set<string>();
@@ -458,22 +466,26 @@ export function applyRevision(original: WhiteboardDocument, template: Template, 
 				floating.delete(id);
 			}
 		} else {
-			for (const child of arrivals) {
+			const coming = arrivals.flatMap((child) => {
 				if (child.target && cargo(child.target).has(home.id)) {
 					notes.push(`“${entryName(child)}” could not go inside something it holds.`);
 					moving.delete(child.target);
 					floating.delete(child.target);
-					continue;
+					return [];
 				}
-				const [block] = layoutAll([child], build);
-				if (!block) continue;
-				const spot = roomInFrame(document, home.id, block, build.gap, new Set([...floating, ...block.items.map((item) => item.id)]));
+				return layoutAll([child], build).map((block) => ({ children: [child], block }));
+			});
+			// Things joined to each other arrive as they were drawn; the rest each find a gap.
+			const blocks = coming.map(({ block }) => block);
+			const units = linesBetween(blocks, build).length ? [{ children: coming.flatMap(({ children }) => children), block: setOut(blocks, build, container.type === 'frame' ? container.layout : undefined) }] : coming;
+			for (const { children, block } of units) {
+				const spot = roomInFrame(document, home.id, block, build.lines.some((line) => line.label) ? LABEL_ROOM : GAP, new Set([...floating, ...block.items.map((item) => item.id)]));
 				if (spot) {
 					document = spot.document;
 					land(block, spot.x, spot.y, home.groupId);
 				} else {
-					notes.push(`There was no room to grow “${itemLabel(home)}”, so “${block.items[0] ? itemLabel(block.items[0]) : 'something'}” is beside it.`);
-					loose.push(child);
+					notes.push(`There was no room to grow “${itemLabel(home)}”, so “${itemLabel(block.items[0])}” is beside it.`);
+					loose.push(...children);
 				}
 			}
 		}
@@ -513,7 +525,7 @@ export function applyRevision(original: WhiteboardDocument, template: Template, 
 	// Everything on the open board, close to what it came from.
 	const blocks = layoutAll([...template.entries.filter(wanted), ...loose], build);
 	if (blocks.length) {
-		const laid = flow(blocks, build.gap);
+		const laid = setOut(blocks, build, template.layout);
 		const ids = new Set(laid.items.map((item) => item.id));
 		const taken = document.items.filter((item) => solid(item) && !floating.has(item.id) && !ids.has(item.id)).map((item) => visualBoundsForItem(document.items, item));
 		const at = besideWork(document, before, touched, laid, taken);
@@ -529,8 +541,8 @@ export function applyRevision(original: WhiteboardDocument, template: Template, 
 
 	for (const connector of template.connectors) {
 		if (connector.remove) continue;
-		const from = build.refs.get(connector.from) ?? refTarget(entries, connector.from) ?? connector.from;
-		const to = build.refs.get(connector.to) ?? refTarget(entries, connector.to) ?? connector.to;
+		const from = build.refs.get(connector.from) ?? connector.from;
+		const to = build.refs.get(connector.to) ?? connector.to;
 		if (!find(document, from) || !find(document, to) || from === to) continue;
 		if (connector.target) {
 			if (!allowed.has(connector.key)) continue;
@@ -547,6 +559,15 @@ export function applyRevision(original: WhiteboardDocument, template: Template, 
 		}
 	}
 
+	// Last, since the lines have to be there to be followed.
+	for (const { entry } of mine) {
+		const frame = find(document, entry.target);
+		if (entry.type !== 'frame' || !entry.layout || !gives(entry, 'layout') || frame?.type !== 'frame') continue;
+		const arranged = arrangeItems(document, [frame.id], entry.layout);
+		if (arranged.document) document = arranged.document;
+		if (arranged.note) notes.push(arranged.note);
+	}
+
 	document = { ...document, labels: [...before.labels, ...build.added] };
 	document = repairDocument(document);
 	const here = document.items.filter((item) => item.type !== 'connector').map((item) => item.id);
@@ -556,16 +577,6 @@ export function applyRevision(original: WhiteboardDocument, template: Template, 
 		touched: here.filter((id) => touched.has(id)),
 		notes: [...new Set(notes)]
 	};
-}
-
-/** A ref the reply gave to something that was already here. */
-function refTarget(entries: Placed[], ref: string): string | undefined {
-	return entries.find(({ entry }) => entry.ref === ref)?.entry.target;
-}
-
-/** Things that take up board: a stack's notes are part of the stack, and a line is not in the way. */
-function solid(item: WhiteboardItem): boolean {
-	return item.type !== 'connector' && !(isStackMember(item) && item.stackId);
 }
 
 function frameAround(frame: WhiteboardItem, item: WhiteboardItem): boolean {
@@ -578,37 +589,6 @@ function touchedInFrames(document: WhiteboardDocument, before: WhiteboardDocumen
 		return was && solid(item) && homes.get(item.id) && boundsForItem(document.items, item).height > boundsForItem(before.items, was).height;
 	}).map((item) => item.id);
 }
-
-/**
- * Stretches a frame, and every frame around it, to take in `needed`. Null when
- * that would swallow or cover something that was outside: a frame holds
- * whatever it is around, so growing over a neighbour would adopt it.
- */
-function growFrames(document: WhiteboardDocument, frameId: string, needed: Bounds, ignore: ReadonlySet<string>, inside?: string): WhiteboardDocument | null {
-	const frame = find(document, frameId)!;
-	const around = document.items
-		.filter((item) => item.type === 'frame' && item.id !== frameId && !ignore.has(item.id) && item.width * item.height > frame.width * frame.height && frameContains(item, frame))
-		.sort((a, b) => a.width * a.height - b.width * b.height);
-	const chain = [frame, ...around];
-	const grown = new Map<string, Bounds>();
-	let hold = needed;
-	for (const link of chain) {
-		const next = unionBounds([link, { ...hold, width: hold.width + FRAME_PADDING, height: hold.height + FRAME_PADDING }])!;
-		if (frameContains(link, hold)) break;
-		if (isLocked(document.items, link)) return null;
-		const blocked = document.items.some((other) => {
-			if (!solid(other) || ignore.has(other.id) || other.id === inside || chain.includes(other)) return false;
-			const bounds = visualBoundsForItem(document.items, other);
-			return !intersects(link, bounds) && intersects(next, bounds);
-		});
-		if (blocked) return null;
-		grown.set(link.id, next);
-		hold = next;
-	}
-	return { ...document, items: document.items.map((item) => (grown.has(item.id) ? { ...item, ...pick(grown.get(item.id)!), updatedAt: now() } : item)) };
-}
-
-const pick = ({ x, y, width, height }: Bounds): Bounds => ({ x, y, width, height });
 
 /** An empty spot inside a frame, or one made by growing it down or to the right. */
 function roomInFrame(document: WhiteboardDocument, frameId: string, block: Block, gap: number, ignore: ReadonlySet<string>): { document: WhiteboardDocument; x: number; y: number } | null {

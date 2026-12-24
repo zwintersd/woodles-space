@@ -13,8 +13,11 @@
 	import CompositionPanel from '$lib/CompositionPanel.svelte';
 	import LayersPanel from '$lib/LayersPanel.svelte';
 	import TemplateWizard from '$lib/TemplateWizard.svelte';
-	import { buildTemplate, looksLikeTemplate, placeTemplate, templateFromSelection, type FilledImage, type ParsedTemplate } from '$lib/template';
+	import { buildTemplate, looksLikeTemplate, placeTemplate, templateFromSelection, type BuiltTemplate, type FilledImage, type ParsedTemplate } from '$lib/template';
 	import { applyRevision } from '$lib/revision';
+	import { arrangeItems, canArrange } from '$lib/arrange';
+	import { blanksIn, buildKit, kitFromSelection, kitLibrary, type Kit } from '$lib/kits';
+	import type { Layout } from '$lib/layouts';
 	import StackColumnsControl from '$lib/StackColumnsControl.svelte';
 	import { alignItems, compositionUnits, duplicateItems, expandGroups, groupItems, isLocked, orderedItems, reorderLayers, snapTranslation, tidyItems, unionBounds, type Alignment, type AlignmentGuide, type LayerMove } from '$lib/composition';
 	import { appearanceCss, patchAppearance, isAppearanceColor, MAX_SWATCHES, type AppearancePatch, type ItemAppearance } from '$lib/appearance';
@@ -28,6 +31,7 @@
 	canRotate,
 	rotationOf,
 	rotatePoint,
+	clampZoom,
 	resizedBounds,
 	snappedAngle,
 	normalizeAngle,
@@ -350,7 +354,8 @@
 	let restTimer: ReturnType<typeof setTimeout> | null = null;
 	let shortcutsOpen = $state(false);
 	/** The template wizard: null when closed. A new `key` starts it over. */
-	let templating = $state<{ key: number; text: string; copyText: string } | null>(null);
+	let templating = $state<{ key: number; text: string; copyText: string; saving: { name: string; count: number; blanks: string[] } | null } | null>(null);
+	let kits = $state.raw<Kit[]>([]);
 	let newViewpointName = $state('');
 	let renamingViewpointId = $state<string | null>(null);
 
@@ -536,7 +541,20 @@
 		if (['front', 'back', 'forward', 'backward'].includes(command)) changeComposition(reorderLayers(board.items, selectedIds, command as LayerMove));
 		else if (command === 'group' || command === 'ungroup') changeComposition(groupItems(board.items, selectedIds, command === 'ungroup'));
 		else if (command.startsWith('align-')) changeComposition(alignItems(board.items, selectedIds, command.slice(6) as Alignment));
+		else if (command.startsWith('layout-')) arrangeAs(command.slice(7) as Layout);
 		else if (command === 'tidy') changeComposition(tidyItems(board.items, selectedIds, GAP_UNITS[placementSettings(view).gap]));
+	}
+	/** Sets the selection out along its connectors, or what is in it when it is one frame. */
+	function arrangeAs(layout: Layout) {
+		const result = arrangeItems(board, selectedIds, layout);
+		notice = result.note ?? '';
+		if (!result.document) return;
+		changeComposition(result.document.items);
+		const { bounds } = result;
+		const seen = visibleWorldRect();
+		if (bounds && (bounds.x < seen.x || bounds.y < seen.y || bounds.x + bounds.width > seen.x + seen.width || bounds.y + bounds.height > seen.y + seen.height)) {
+			flyTo(clearCamera(bounds), 'Arranged');
+		}
 	}
 	function rotateSelection(degrees: number) {
 		if (selectionLocked || !selectionObjects.every(canRotate)) return;
@@ -658,7 +676,8 @@
 				{ id: 'play-journey', label: 'Play journey', enabled: stops.length > 0, context: 'artifact', group: 'view' },
 				{ id: 'paste-template', label: 'Add from template' },
 				{ id: 'copy-template', label: 'Copy selection as template', enabled: chosen.length > 0 },
-				{ id: 'copy-editing', label: 'Copy selection for editing', enabled: chosen.length > 0 }
+				{ id: 'copy-editing', label: 'Copy selection for editing', enabled: chosen.length > 0 },
+				{ id: 'save-template', label: 'Save selection as template', enabled: selectionObjects.length > 0 }
 			],
 			canUndo: canUndo(editHistory),
 			canRedo: canRedo(editHistory)
@@ -929,7 +948,7 @@
 			const inHistory = [...editHistory.past, ...editHistory.future].some((entry) => entry.snapshot.items.some((item) => item.type === 'image' && item.assetId === assetId));
 			if (inHistory) continue;
 			const onAnotherBoard = boardLibrary.list().some((entry) => entry.id !== board.board.id && boardLibrary.open(entry.id)?.document.items.some((item) => item.type === 'image' && item.assetId === assetId));
-			if (onAnotherBoard) { pendingAssetDeletes.delete(assetId); continue; }
+			if (onAnotherBoard || kitLibrary.assets().has(assetId)) { pendingAssetDeletes.delete(assetId); continue; }
 			if (imageUrls[assetId]) URL.revokeObjectURL(imageUrls[assetId]);
 			const { [assetId]: _retired, ...remaining } = imageUrls;
 			imageUrls = remaining;
@@ -1002,6 +1021,7 @@
 			case 'paste-template': openTemplate(); break;
 			case 'copy-template': void copyAsTemplate(); break;
 			case 'copy-editing': void copyAsTemplate(true); break;
+			case 'save-template': openSaveTemplate(); break;
 		}
 	}
 
@@ -1063,6 +1083,7 @@
 			{ id: 'inspect', label: 'Edit details', group: 'edit', run: () => run('inspect') },
 			{ id: 'copy-template', label: 'Copy as template', group: 'edit', run: () => run('copy-template') },
 			{ id: 'copy-editing', label: 'Copy for editing', group: 'edit', run: () => run('copy-editing') },
+			...(items.some((entry) => entry.type !== 'connector') ? [{ id: 'save-template', label: 'Save as template', group: 'edit' as const, run: () => run('save-template') }] : []),
 			{ id: 'duplicate-selection', label: items.length === 1 ? 'Duplicate item' : 'Duplicate selected items', group: 'edit', enabled: items.some((entry) => entry.type !== 'connector'), run: () => run('duplicate-selection') },
 			{ id: 'delete-selection', label: item?.type === 'portal' ? 'Remove portal from board' : items.length === 1 ? 'Delete board item' : 'Remove selected items from board', group: 'danger', detail: item?.type === 'portal' ? 'Keeps the destination board' : 'Undo to restore', run: () => run('delete-selection') }
 		] : [
@@ -1261,6 +1282,18 @@
 	let placementChain: Placed[] = [];
 
 	/** The part of the board in view and clear of the top bar and tool strip, in board units. */
+	/** Everything in these bounds, no closer than life size, between the bars. */
+	function clearCamera(bounds: Bounds): Camera {
+		const size = viewport();
+		const area = { x: 48, y: chromeBottom + 24, width: Math.max(1, size.width - 96), height: Math.max(1, size.height - chromeBottom - 24 - 140) };
+		const zoom = clampZoom(Math.min(1, area.width / Math.max(1, bounds.width), area.height / Math.max(1, bounds.height)));
+		return {
+			zoom,
+			x: area.x + area.width / 2 - (bounds.x + bounds.width / 2) * zoom,
+			y: area.y + area.height / 2 - (bounds.y + bounds.height / 2) * zoom
+		};
+	}
+
 	function visibleWorldRect(): Rect {
 		const size = viewport();
 		const from = screenToWorld(board.camera, { x: 24, y: chromeBottom + 12 });
@@ -2733,7 +2766,7 @@
 
 	function deleteBoard(id: string) {
 		const doomed = boardLibrary.open(id);
-		const spokenFor = boardLibrary.referencedAssets(id);
+		const spokenFor = new Set([...boardLibrary.referencedAssets(id), ...kitLibrary.assets()]);
 		boardLibrary.remove(id);
 		for (const item of doomed?.document.items ?? []) {
 			if (item.type === 'image' && !spokenFor.has(item.assetId)) {
@@ -2992,11 +3025,59 @@
 		notice = '';
 	}
 
-	function openTemplate(text = '', copyText = '') {
+	function openTemplate(text = '', copyText = '', saving: NonNullable<typeof templating>['saving'] = null) {
 		closeAppearance(false);
 		closeArrange(false);
 		shelfOpen = false;
-		templating = { key: (templating?.key ?? 0) + 1, text, copyText };
+		kits = kitLibrary.list();
+		templating = { key: (templating?.key ?? 0) + 1, text, copyText, saving };
+	}
+
+	function openSaveTemplate() {
+		const kit = kitFromSelection(board, selectedIds, '');
+		if (!kit) return;
+		const named = kit.items.find((item) => item.type === 'frame') ?? kit.items.find((item) => item.type !== 'connector')!;
+		const placed = kit.items.filter((item) => item.type !== 'connector').length;
+		openTemplate('', '', { name: kit.items.length === 1 || named.type === 'frame' ? itemLabel(named) : '', count: placed, blanks: blanksIn(kit.items) });
+	}
+
+	function saveKit(name: string): string | null {
+		const kit = kitFromSelection(board, selectedIds, name);
+		if (!kit) return 'There is nothing selected to save.';
+		const result = kitLibrary.add(kit);
+		if (!result.ok) return result.issue?.message ?? 'That template could not be saved.';
+		closeTemplate();
+		notice = `“${kit.name}” saved. It is under Template on every board on this device.`;
+		return null;
+	}
+
+	function renameKit(id: string, name: string): string | null {
+		const result = kitLibrary.rename(id, name);
+		kits = kitLibrary.list();
+		return result.ok ? null : result.issue?.message ?? 'That template could not be renamed.';
+	}
+
+	function removeKit(id: string): string | null {
+		const pictures = kits.find((kit) => kit.id === id)?.items.flatMap((item) => (item.type === 'image' ? [item.assetId] : [])) ?? [];
+		const result = kitLibrary.remove(id);
+		kits = kitLibrary.list();
+		if (!result.ok) return result.issue?.message ?? 'That template could not be deleted.';
+		// Kept for the template alone, perhaps; the settling works out who else needs them.
+		for (const assetId of pictures) pendingAssetDeletes.add(assetId);
+		removeSettledImageAssets();
+		return null;
+	}
+
+	async function useKit(kit: Kit, answers: Record<string, string>) {
+		const boardId = board.board.id;
+		await document.fonts?.ready;
+		if (board.board.id !== boardId) return;
+		const ruler = textRuler();
+		const built = buildKit(board, kit, answers, ruler.measure);
+		ruler.done();
+		landTemplate(built, kit.name);
+		void hydrateImages();
+		notice = `“${kit.name}” added. Undo takes it all back.`;
 	}
 
 	function closeTemplate() {
@@ -3087,7 +3168,7 @@
 		selectedIds = result.added.filter((id) => board.items.some((item) => item.id === id && !(isStackMember(item) && item.stackId)));
 		closeTemplate();
 		const bounds = unionBounds(board.items.filter((item) => result.touched.includes(item.id)).map((item) => visualBoundsForItem(board.items, item)));
-		if (bounds) flyTo(cameraForBounds(bounds, viewport(), 96, 1), 'Reviewed changes');
+		if (bounds) flyTo(clearCamera(bounds), 'Reviewed changes');
 		notice = ['Changes made. Undo takes them all back.', ...result.notes, ...(failed ? [unstored(failed)] : [])].join(' ');
 		scheduleSave();
 	}
@@ -3099,11 +3180,19 @@
 		const ruler = textRuler();
 		const built = buildTemplate(board, parsed.template, images, ruler.measure);
 		ruler.done();
+		imageUrls = { ...imageUrls, ...urls };
+		landTemplate(built, 'From a template');
+		notice = failed
+			? `Added. ${unstored(failed)}`
+			: 'Added from the template. Undo takes it all back.';
+	}
+
+	/** Puts new things in the middle of the view, or clear of what is there, as one step to undo. */
+	function landTemplate(built: BuiltTemplate, place: string) {
 		const size = viewport();
 		const centre = screenToWorld(board.camera, { x: size.width / 2, y: size.height / 2 });
 		const taken = board.items.filter((item) => item.type !== 'connector').map((item) => visualBoundsForItem(board.items, item));
 		const placed = placeTemplate(built, centre, taken);
-		imageUrls = { ...imageUrls, ...urls };
 		beginEdit();
 		board.labels = [...board.labels, ...built.labels];
 		setItems([...board.items, ...placed]);
@@ -3111,10 +3200,7 @@
 		selectedIds = placed.filter((item) => item.type !== 'connector' && !(isStackMember(item) && item.stackId)).map((item) => item.id);
 		closeTemplate();
 		const bounds = unionBounds(placed.filter((item) => selectedIds.includes(item.id)).map((item) => visualBoundsForItem(board.items, item)));
-		if (bounds) flyTo(cameraForBounds(bounds, viewport(), 96, 1), 'From a template');
-		notice = failed
-			? `Added. ${unstored(failed)}`
-			: 'Added from the template. Undo takes it all back.';
+		if (bounds) flyTo(clearCamera(bounds), place);
 		scheduleSave();
 	}
 
@@ -3654,7 +3740,7 @@
 					copy={(appearance) => appearanceClipboard = { ...appearance }} {saveSwatch} {removeSwatch} position={appearancePosition} />
 			{/key}
 		{:else if arranging}
-			<CompositionPanel items={selectionObjects} locked={selectionLocked} units={units.length} rotatable={selectionObjects.every(canRotate)} snap={view.snap ?? false}
+			<CompositionPanel items={selectionObjects} locked={selectionLocked} units={units.length} arrangeable={canArrange(board, selectedIds)} rotatable={selectionObjects.every(canRotate)} snap={view.snap ?? false}
 				position={appearancePosition} command={arrangeSelection} rotate={rotateSelection} snapping={(snap) => setView({ snap })} caption={setPhotoCaption} close={() => closeArrange()} />
 		{:else if toolbarPosition}
 			<div class="selection-tools" class:interacting={draggingIds.length > 0 || transforming} data-whiteboard-ui data-placement={toolbarPosition.side} role="toolbar" aria-label="Selection tools" tabindex="-1" onkeydown={selectionToolsKey} style={`left:${toolbarPosition.left}px;top:${toolbarPosition.top}px;`}>
@@ -3751,7 +3837,7 @@
 		<button bind:this={layersButton} class:active={layersOpen} class="rail-button" aria-pressed={layersOpen} title="Find and unlock buried objects" onclick={() => layersOpen = !layersOpen}><span aria-hidden="true">▱</span>Layers</button>
 		<button class:active={drawer === 'places'} class="rail-button" aria-pressed={drawer === 'places'} title="Saved views and frames" onclick={() => (drawer = drawer === 'places' ? null : 'places')}><span aria-hidden="true">◈</span>Places</button>
 		<button class:active={drawer === 'journey'} class="rail-button" aria-pressed={drawer === 'journey'} title="Arrange a journey through the board" onclick={() => (drawer = drawer === 'journey' ? null : 'journey')}><span aria-hidden="true">⇉</span>Journey</button>
-		<button class="rail-button" title="Add things from a filled template" onclick={() => openTemplate()}><span aria-hidden="true">⊞</span>Template</button>
+		<button class="rail-button" title="Saved templates, starters, and answers from an agent" onclick={() => openTemplate()}><span aria-hidden="true">⊞</span>Template</button>
 		<button class="rail-button play" title="Play the journey (P)" onclick={() => beginJourney()}><span aria-hidden="true">▶</span>Play</button>
 	</div>
 
@@ -4513,7 +4599,8 @@
 
 	{#if templating && !playing}
 		{#key templating.key}
-			<TemplateWizard {board} text={templating.text} copyText={templating.copyText} add={addTemplate} revise={reviseFromTemplate} close={closeTemplate} />
+			<TemplateWizard {board} text={templating.text} copyText={templating.copyText} saving={templating.saving} {kits}
+				add={addTemplate} revise={reviseFromTemplate} use={useKit} save={saveKit} rename={renameKit} remove={removeKit} close={closeTemplate} />
 		{/key}
 	{/if}
 

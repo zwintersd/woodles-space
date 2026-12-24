@@ -18,6 +18,18 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-24
+
+- **whiteboard follows the lines** — connected things from a template now land
+  in order along their connectors instead of in a grid the lines ran behind.
+  a template can ask for a flow, tree, timeline, columns or grid, and "arrange
+  as" does the same for anything you select. choose one frame and it sets out
+  what is inside.
+- **save a piece of a board to use again** — "save as template" keeps a
+  selection just as it is arranged, pictures and all. write `{{project}}`
+  anywhere in it and you are asked for that each time. there are three to start
+  from: weekly review, project kickoff, decision. they are kept on this device.
+
 ## 2026-12-23
 
 - **whiteboard takes edits back** — "copy for editing" hands the chosen things

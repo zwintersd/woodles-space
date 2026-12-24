@@ -1,8 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { isStackMember, type WhiteboardItem } from './model';
-	let { items, locked, units, rotatable, snap, position, command, rotate, snapping, caption, close }: {
-		items: WhiteboardItem[]; locked: boolean; units: number; rotatable: boolean; snap: boolean;
+	import type { Layout } from './layouts';
+
+	const SHAPES: { id: Layout; label: string; about: string }[] = [
+		{ id: 'flow', label: 'Flow', about: 'Left to right, along the lines' },
+		{ id: 'tree', label: 'Tree', about: 'Top down, along the lines' },
+		{ id: 'timeline', label: 'Timeline', about: 'One row, in order' },
+		{ id: 'columns', label: 'Columns', about: 'Packed into columns' },
+		{ id: 'grid', label: 'Grid', about: 'Even rows' }
+	];
+	let { items, locked, units, arrangeable, rotatable, snap, position, command, rotate, snapping, caption, close }: {
+		items: WhiteboardItem[]; locked: boolean; units: number; arrangeable: boolean; rotatable: boolean; snap: boolean;
 		position: { left: number; top: number }; command: (name: string) => void; rotate: (degrees: number) => void;
 		snapping: (enabled: boolean) => void; caption: (text: string) => void; close: () => void;
 	} = $props();
@@ -22,6 +31,9 @@
 			<button onclick={() => command('back')}>To back</button><button onclick={() => command('backward')}>Backward</button>
 		</div></fieldset>
 		<div class="row"><button disabled={locked || items.filter((item) => item.type !== 'connector' && !(isStackMember(item) && item.stackId)).length < 2} onclick={() => command('group')}>Group</button><button disabled={locked || !grouped} onclick={() => command('ungroup')}>Ungroup</button><button onclick={() => command(locked ? 'unlock' : 'lock')}>{locked ? 'Unlock' : 'Lock'}</button></div>
+		<fieldset disabled={locked || !arrangeable}><legend>Arrange as</legend><div class="grid three">
+			{#each SHAPES as shape (shape.id)}<button title={shape.about} onclick={() => command(`layout-${shape.id}`)}>{shape.label}</button>{/each}
+		</div></fieldset>
 		<details><summary>Align & space</summary><fieldset disabled={locked || units < 2}><legend class="sr-only">Align objects or groups</legend><div class="grid three">
 			{#each ['left', 'center', 'right', 'top', 'middle', 'bottom'] as alignment}<button aria-label={`Align ${alignment}`} onclick={() => command(`align-${alignment}`)}>{alignment}</button>{/each}
 		</div></fieldset><div class="row"><button disabled={locked || units < 2} onclick={() => command('tidy')}>Tidy up</button><button disabled={locked || units < 3} onclick={() => command('align-horizontal')}>Space across</button><button disabled={locked || units < 3} onclick={() => command('align-vertical')}>Space down</button></div><p class="note">A group stays together as one piece.</p></details>
