@@ -100,7 +100,7 @@ describe('buildTemplate', () => {
 		]))!.template, new Map(), () => 200);
 		const [a, b] = built.items;
 		expect(a.height).toBe(304);
-		expect(b.x - (a.x + a.width)).toBe(96);
+		expect(b.x - (a.x + a.width)).toBeGreaterThanOrEqual(64);
 	});
 
 	it('never lands on top of what is already there', () => {

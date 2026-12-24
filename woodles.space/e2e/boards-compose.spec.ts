@@ -111,7 +111,7 @@ test('narrow tray stays within the screen, owns scrolling and restores keyboard 
 });
 
 test('photo mats and outlines preserve the original asset and image edits', async ({ page }) => {
-	await page.locator('input[type=file]').setInputFiles({ name: 'test-photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#cbdfe3"/><circle cx="200" cy="120" r="70" fill="#a66670"/></svg>') });
+	await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'test-photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#cbdfe3"/><circle cx="200" cy="120" r="70" fill="#a66670"/></svg>') });
 	const photo = page.getByRole('group', { name: 'Image: test-photo.svg', exact: true });
 	await expect(photo).toBeVisible();
 	await photo.click({ button: 'right', position: { x: 5, y: 20 } });
@@ -303,7 +303,7 @@ test('alignment and spacing use the selection, guides snap a drag and the prefer
 });
 
 test('photo captions leave original image edits intact and arrangement works on a narrow screen', async ({ page }) => {
-	await page.locator('input[type=file]').setInputFiles({ name: 'caption-photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#cbdfe3"/><circle cx="200" cy="120" r="70" fill="#a66670"/></svg>') });
+	await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'caption-photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#cbdfe3"/><circle cx="200" cy="120" r="70" fill="#a66670"/></svg>') });
 	const photo = page.getByRole('group', { name: 'Image: caption-photo.svg', exact: true });
 	await expect(photo).toBeVisible(); await arrange(page);
 	await page.getByRole('textbox', { name: 'Photo caption', exact: true }).fill('A small lovely thing');
@@ -344,7 +344,7 @@ test('rotated lettering keeps its corner and measured geometry when its words gr
 });
 
 test('deleting a grouped photo and undoing restores the original image through reload', async ({ page }) => {
-	await page.locator('input[type=file]').setInputFiles({ name: 'undo-photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#d6e2c9"/></svg>') });
+	await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'undo-photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#d6e2c9"/></svg>') });
 	const photo = page.getByRole('group', { name: 'Image: undo-photo.svg', exact: true });
 	await expect(photo).toBeVisible();
 	await expect.poll(async () => (await stored(page)).items.find((item: any) => item.type === 'image')?.assetId).toBeTruthy();

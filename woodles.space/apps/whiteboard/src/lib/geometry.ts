@@ -197,6 +197,43 @@ export function connectorEndpoints(items: WhiteboardItem[], connector: Extract<W
 	return { from: centerOf(boundsForItem(items, from)), to: centerOf(boundsForItem(items, to)) };
 }
 
+/** Clear board between a line's end and the thing it points at. */
+const LINE_GAP = 4;
+
+/**
+ * The part of a connector there is to see: the line between two middles, cut
+ * where it leaves one thing and meets the other, so its arrowhead is not
+ * underneath. A note in a stack is met at the edge of the stack.
+ */
+export function connectorLine(items: WhiteboardItem[], connector: Extract<WhiteboardItem, { type: 'connector' }>) {
+	const ends = connectorEndpoints(items, connector);
+	if (!ends) return null;
+	const [from, to] = [connector.fromId, connector.toId].map((id) => items.find((item) => item.id === id)!);
+	const home = (item: WhiteboardItem) => (isStackMember(item) && item.stackId) || item.id;
+	const edge = (item: WhiteboardItem) => (home(from) === home(to) ? item : items.find((other) => other.id === home(item)) ?? item);
+	const dx = ends.to.x - ends.from.x;
+	const dy = ends.to.y - ends.from.y;
+	const leaves = wayOut(items, edge(from), ends.from, { x: dx, y: dy });
+	const meets = wayOut(items, edge(to), ends.to, { x: -dx, y: -dy });
+	const clear = 1 - leaves - meets;
+	// Overlapping, or one inside the other: there is no gap to draw it in.
+	if (!(clear > 0)) return ends;
+	const gap = Math.min(LINE_GAP / Math.hypot(dx, dy), clear / 4);
+	const at = (along: number) => ({ x: ends.from.x + dx * along, y: ends.from.y + dy * along });
+	return { from: at(leaves + gap), to: at(1 - meets - gap) };
+}
+
+/** How far along `way`, as a share of it, a line from inside something reaches its edge. */
+function wayOut(items: WhiteboardItem[], item: WhiteboardItem, start: { x: number; y: number }, way: { x: number; y: number }): number {
+	const bounds = boundsForItem(items, item);
+	const middle = centerOf(bounds);
+	const turn = -rotationOf(item);
+	const at = rotatePoint({ x: start.x - middle.x, y: start.y - middle.y }, turn);
+	const along = rotatePoint(way, turn);
+	const reach = (position: number, travel: number, half: number) => (Math.abs(travel) < 1e-9 ? Infinity : ((travel > 0 ? half : -half) - position) / travel);
+	return Math.max(0, Math.min(reach(at.x, along.x, bounds.width / 2), reach(at.y, along.y, bounds.height / 2)));
+}
+
 export function documentBounds(document: WhiteboardDocument): Bounds | null {
 	const bounds = document.items
 		.filter((item) => item.type !== 'connector' && !(isStackMember(item) && item.stackId))

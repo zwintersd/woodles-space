@@ -228,6 +228,34 @@ describe('moving things', () => {
 	});
 });
 
+describe('laying out', () => {
+	it('sets a frame’s contents out again when asked, new things included', () => {
+		const { board, ids } = sample();
+		const clear = { ...board, items: board.items.filter((one) => ![ids.doing, ids.done].includes(one.id)) };
+		const { plan, board: next } = reply(repairDocument(clear), { whiteboard: 'template/1', items: [
+			{ id: ids.frame, layout: 'flow', items: [{ type: 'card', ref: 'n', title: 'Three' }] },
+			{ type: 'connector', from: ids.two, to: 'n' }
+		] });
+		expect(plan.rows.find((row) => row.kind === 'change')?.fields).toMatchObject([{ name: 'Layout', after: 'flow' }]);
+		const [one, two, three] = ['One', 'Two', 'Three'].map((title) => next.items.find((entry) => entry.type === 'card' && entry.title === title)!);
+		expect(one.y).toBe(two.y);
+		expect(two.y).toBe(three.y);
+		expect(one.x < two.x && two.x < three.x).toBe(true);
+		expect(frameContains(item(next, ids.frame), three)).toBe(true);
+	});
+
+	it('brings connected things into a frame as they are drawn', () => {
+		const { board, ids } = sample();
+		const { board: next, added } = reply(board, { whiteboard: 'template/1', items: [
+			{ id: ids.frame, items: [{ type: 'slip', ref: 'x', text: 'x' }, { type: 'slip', ref: 'y', text: 'y' }] },
+			{ type: 'connector', from: 'x', to: 'y' }
+		] });
+		const [x, y] = added.map((id) => item(next, id));
+		expect(x.y).toBe(y.y);
+		expect(y.x - (x.x + x.width)).toBeGreaterThanOrEqual(64);
+	});
+});
+
 describe('adding and removing', () => {
 	it('puts a new card in empty room in its frame, clear of the rest', () => {
 		const { board, ids } = sample();

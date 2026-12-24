@@ -13,6 +13,7 @@
  */
 
 import { boundsForItem, conferStackStatuses, stackContentHeight, STACK_GAP, STACK_INSET } from './geometry';
+import { isLayout, LAYOUTS, layOut, type Layout } from './layouts';
 import { frameContains, itemLabel } from './navigation';
 import { MAX_KIND, MAX_SOURCE, setProperty } from './properties';
 import {
@@ -86,7 +87,7 @@ export type TemplateStack = Said & {
 	columns?: number;
 	cards: (TemplateCard | TemplateSlip)[];
 };
-export type TemplateFrame = Said & { type: 'frame'; title: string; items: TemplateEntry[] };
+export type TemplateFrame = Said & { type: 'frame'; title: string; layout?: Layout; items: TemplateEntry[] };
 /** Only ever one that is already there: a board id means nothing to an agent. */
 export type TemplatePortal = Said & { type: 'portal'; title: string };
 export type TemplateEntry = TemplateCard | TemplateSlip | TemplateLettering | TemplateImage | TemplateStack | TemplateFrame | TemplatePortal;
@@ -95,6 +96,8 @@ export type TemplateConnector = Tie & { from: string; to: string; label: string 
 
 export type Template = {
 	title: string;
+	/** How the top level is set out; absent, the connectors decide. */
+	layout?: Layout;
 	entries: TemplateEntry[];
 	connectors: TemplateConnector[];
 	images: TemplateImage[];
@@ -163,6 +166,12 @@ export function parseTemplate(text: string, document?: WhiteboardDocument): Pars
 	let count = 0;
 	let overflowed = false;
 	let made = 0;
+	const layoutIn = (value: Record<string, unknown>): { layout?: Layout } => {
+		if (isLayout(value.layout)) return { layout: value.layout };
+		if (value.layout) problems.push(`Unknown layout "${String(value.layout)}"; the choices are ${LAYOUTS.join(', ')}.`);
+		return {};
+	};
+	Object.assign(template, layoutIn(raw));
 	const claimed = new Set<string>();
 	const stampOf = document ? stamper(document) : null;
 
@@ -269,7 +278,7 @@ export function parseTemplate(text: string, document?: WhiteboardDocument): Pars
 					children = [];
 				}
 				return {
-					...said, type: 'frame', title,
+					...said, type: 'frame', title, ...layoutIn(value),
 					items: children.map((child) => read(child, depth + 1, false)).filter((child): child is TemplateEntry => child !== null)
 				};
 			}
@@ -300,6 +309,7 @@ export function parseTemplate(text: string, document?: WhiteboardDocument): Pars
 function usable(field: string, value: unknown): boolean {
 	if (field === 'color' || field === 'tint') return !value || isTint(value);
 	if (field === 'behavior') return isStackBehavior(value);
+	if (field === 'layout') return isLayout(value);
 	if (field === 'columns') return !value || isStackColumns(value);
 	if (['labels', 'cards', 'items'].includes(field)) return Array.isArray(value);
 	return value === null || typeof value === 'string' || typeof value === 'number';
@@ -409,8 +419,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // ── Building ────────────────────────────────────────────────────────────
 
 export const GAP = 24;
-/** Room for a connector's label to sit between two things, not under them. */
-const LABEL_GAP = 96;
 /** What a card wears around its text: padding, title and the chip row under it. */
 const CARD_CHROME = 104;
 const CARD_KIND = 16;
@@ -442,7 +450,8 @@ export type Build = {
 	added: Label[];
 	z: number;
 	measure: MeasureText;
-	gap: number;
+	/** What is drawn between things, which is what decides where they go. */
+	lines: TemplateConnector[];
 	/** The id each new thing was given, by its entry's key. */
 	made: Map<string, string>;
 	/** Something already on the board that is moving here, or null when it stays put. */
@@ -450,8 +459,8 @@ export type Build = {
 };
 
 export function startBuild(document: WhiteboardDocument, template: Template, images: ReadonlyMap<number, FilledImage>, measure: MeasureText): Build {
-	const gap = template.connectors.some((connector) => connector.label) ? LABEL_GAP : GAP;
-	return { images, refs: new Map(), labels: [...document.labels], added: [], z: nextZ(document.items), measure, gap, made: new Map() };
+	const lines = template.connectors.filter((connector) => !connector.remove);
+	return { images, refs: new Map(), labels: [...document.labels], added: [], z: nextZ(document.items), measure, lines, made: new Map() };
 }
 
 export type BuiltTemplate = {
@@ -466,7 +475,7 @@ export type BuiltTemplate = {
 /** A picture nobody supplied keeps its place as a card saying what was wanted. */
 export function buildTemplate(document: WhiteboardDocument, template: Template, images: ReadonlyMap<number, FilledImage> = new Map(), measure: MeasureText = estimateText): BuiltTemplate {
 	const build = startBuild(document, template, images, measure);
-	const laid = flow(layoutAll(template.entries, build), build.gap);
+	const laid = setOut(layoutAll(template.entries, build), build, template.layout);
 	const connectors = template.connectors.flatMap((connector) => {
 		const from = build.refs.get(connector.from);
 		const to = build.refs.get(connector.to);
@@ -486,23 +495,23 @@ export function buildTemplate(document: WhiteboardDocument, template: Template, 
 	return { items, labels: build.added, width: laid.width, height: laid.height };
 }
 
-/** Rows of up to four, left to right, in the order they were written. */
-export function flow(blocks: Block[], gap: number): Block {
-	const columns = Math.min(ROW_LIMIT, Math.max(1, Math.ceil(Math.sqrt(blocks.length))));
-	const items: WhiteboardItem[] = [];
-	let y = 0;
-	let width = 0;
-	for (let start = 0; start < blocks.length; start += columns) {
-		const row = blocks.slice(start, start + columns);
-		let x = 0;
-		for (const entry of row) {
-			items.push(...entry.items.map((item) => shift(item, x, y)));
-			x += entry.width + gap;
-		}
-		width = Math.max(width, x - gap);
-		y += Math.max(...row.map((entry) => entry.height)) + gap;
-	}
-	return { items, width, height: Math.max(0, y - gap) };
+/** The lines between these blocks, each end lifted to whichever block it is somewhere inside. */
+export function linesBetween(blocks: Block[], build: Pick<Build, 'lines' | 'refs'>) {
+	const owner = new Map(blocks.flatMap((block, index) => block.items.map((item) => [item.id, index] as const)));
+	const end = (name: string) => owner.get(build.refs.get(name) ?? name);
+	return build.lines.flatMap(({ from: a, to: b, label }) => {
+		const [from, to] = [end(a), end(b)];
+		return from === undefined || to === undefined || from === to ? [] : [{ from, to, label }];
+	});
+}
+
+/** Sets blocks beside each other as one. */
+export function setOut(blocks: Block[], build: Build, layout?: Layout): Block {
+	const laid = layOut(blocks, linesBetween(blocks, build), layout, GAP);
+	return {
+		items: blocks.flatMap((block, index) => block.items.map((item) => shift(item, Math.round(laid.at[index].x), Math.round(laid.at[index].y)))),
+		width: Math.ceil(laid.width), height: Math.ceil(laid.height)
+	};
 }
 
 export function shift(item: WhiteboardItem, x: number, y: number): WhiteboardItem {
@@ -613,7 +622,7 @@ function layout(entry: TemplateEntry, build: Build, inset = 0): Block | null {
 			return { items: [{ ...filled, width: bounds.width, height }, ...cards], width: bounds.width, height };
 		}
 		case 'frame': {
-			const inner = flow(layoutAll(entry.items, build), build.gap);
+			const inner = setOut(layoutAll(entry.items, build), build, entry.layout);
 			const frame = createFrame(0, 0, inner.width + FRAME_PADDING * 2, inner.height + FRAME_HEADER + FRAME_PADDING, 1);
 			const titled = dress({ ...frame, title: entry.title || frame.title }, entry, build);
 			return {
@@ -639,6 +648,8 @@ Item types:
 - frame: "title", "items" (anything above, or more frames)
 - connector: "from" and "to" (the "ref" of two items), "label" (optional)
 
+A frame, and the template itself, may have a "layout" for what is directly in it: flow (left to right along the connectors), tree (top down along them), timeline (one row, in order), columns or grid. Without one, connected things flow and the rest is a grid.
+
 Any item may also have "ref", "status", "kind", "source", "labels" (a list) and "color" (${TINTS.join(', ')}).
 Do not add positions, sizes or ids: Whiteboard does the layout.`;
 
@@ -661,6 +672,8 @@ Item types:
 - frame: "title", "items" (anything above, or more frames)
 - portal: "title" (a door to another board; you cannot add one)
 - connector: "from" and "to" (each an "id", or the "ref" of something new), "label"
+
+A frame may have a "layout" (${LAYOUTS.join(', ')}); giving one to a frame that is already there sets its contents out again. Flow runs left to right along the connectors, tree runs top down.
 
 Any item may also have "ref", "status", "kind", "source", "labels" (a list) and "color" (${TINTS.join(', ')}).
 Do not add positions or sizes: Whiteboard does the layout.`;
