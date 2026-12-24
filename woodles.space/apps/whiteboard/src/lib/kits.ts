@@ -136,7 +136,7 @@ function asBoard(kit: Pick<Kit, 'items' | 'labels'>): WhiteboardDocument {
 	return { ...createEmptyBoard(), items: kit.items, labels: kit.labels };
 }
 
-function isKit(value: unknown): value is Kit {
+export function isKit(value: unknown): value is Kit {
 	const kit = value as Kit;
 	return typeof kit === 'object' && kit !== null && typeof kit.id === 'string' && typeof kit.name === 'string' && typeof kit.createdAt === 'string' &&
 		Array.isArray(kit.items) && Array.isArray(kit.labels) && isWhiteboardDocument(asBoard(kit));
@@ -173,12 +173,14 @@ export function createKitLibrary(storage?: StorageLike | null) {
 	};
 }
 
-function upgradeKit(value: unknown): unknown {
+export function upgradeKit(value: unknown): unknown {
 	const kit = value as Partial<Kit> | null;
 	if (!kit || !Array.isArray(kit.items) || !Array.isArray(kit.labels)) return value;
 	const { items, labels } = upgradeDocument(asBoard({ items: kit.items, labels: kit.labels })) as WhiteboardDocument;
 	return { ...kit, items, labels };
 }
+
+export type KitLibrary = ReturnType<typeof createKitLibrary>;
 
 export const kitLibrary = createKitLibrary();
 

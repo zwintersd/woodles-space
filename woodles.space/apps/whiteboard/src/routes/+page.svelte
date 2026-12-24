@@ -17,6 +17,7 @@
 	import { applyRevision } from '$lib/revision';
 	import { arrangeItems, canArrange } from '$lib/arrange';
 	import { blanksIn, buildKit, kitFromSelection, kitLibrary, type Kit } from '$lib/kits';
+	import { boardFileName, describeOpened, openBoardFile, readBoardFile, writeBoardFile } from '$lib/files';
 	import type { Layout } from '$lib/layouts';
 	import StackColumnsControl from '$lib/StackColumnsControl.svelte';
 	import { alignItems, compositionUnits, duplicateItems, expandGroups, groupItems, isLocked, orderedItems, reorderLayers, snapTranslation, tidyItems, unionBounds, type Alignment, type AlignmentGuide, type LayerMove } from '$lib/composition';
@@ -35,7 +36,7 @@
 	resizedBounds,
 	snappedAngle,
 	normalizeAngle,
-	connectorEndpoints,
+	connectorLine,
 	documentBounds,
 	extractFromStack,
 	insertIntoStack,
@@ -356,6 +357,10 @@
 	/** The template wizard: null when closed. A new `key` starts it over. */
 	let templating = $state<{ key: number; text: string; copyText: string; saving: { name: string; count: number; blanks: string[] } | null } | null>(null);
 	let kits = $state.raw<Kit[]>([]);
+	let boardFileInput = $state<HTMLInputElement>();
+	let filing = $state(false);
+	/** What just happened to a file, said where the shelf covers the usual place. */
+	let shelfNote = $state('');
 	let newViewpointName = $state('');
 	let renamingViewpointId = $state<string | null>(null);
 
@@ -674,6 +679,9 @@
 				{ id: 'duplicate-selection', label: 'Duplicate selection', shortcut: '⌘D', enabled: chosen.length > 0 },
 				{ id: 'delete-selection', label: chosen.length === 1 && only?.type === 'portal' ? 'Remove portal from board' : chosen.length === 1 ? 'Delete board item' : 'Remove selected items from board', enabled: chosen.length > 0 },
 				{ id: 'play-journey', label: 'Play journey', enabled: stops.length > 0, context: 'artifact', group: 'view' },
+				{ id: 'save-file', label: 'Save board to a file' },
+				{ id: 'open-file', label: 'Open a board file' },
+				{ id: 'back-up', label: 'Back up all boards' },
 				{ id: 'paste-template', label: 'Add from template' },
 				{ id: 'copy-template', label: 'Copy selection as template', enabled: chosen.length > 0 },
 				{ id: 'copy-editing', label: 'Copy selection for editing', enabled: chosen.length > 0 },
@@ -1018,6 +1026,9 @@
 			case 'duplicate-selection': if (chosen.length) duplicateSelection(); break;
 			case 'delete-selection': if (chosen.length) deleteSelection(); break;
 			case 'play-journey': if (stops.length) beginJourney(); break;
+			case 'save-file': void saveToFile([board.board.id], boardTitleFallback(board.board.title), []); break;
+			case 'open-file': boardFileInput?.click(); break;
+			case 'back-up': backUp(); break;
 			case 'paste-template': openTemplate(); break;
 			case 'copy-template': void copyAsTemplate(); break;
 			case 'copy-editing': void copyAsTemplate(true); break;
@@ -1093,6 +1104,7 @@
 			{ id: 'add-frame', label: 'Draw frame', group: 'edit', run: () => run('add-frame') },
 			{ id: 'add-stack', label: 'Add stack', group: 'edit', run: () => run('add-stack') },
 			{ id: 'paste-template', label: 'Add from template', group: 'edit', run: () => run('paste-template') },
+			{ id: 'save-file', label: 'Save board to a file', group: 'edit', run: () => run('save-file') },
 			{ id: 'board-appearance', label: 'Board appearance', group: 'view', run: () => run('board-appearance') },
 			{ id: 'fit-board', label: 'Fit board', group: 'view', run: () => run('fit-board') }
 		];
@@ -1281,7 +1293,6 @@
 	/** What the dock (and paste, and the image picker) added in the current run, for stacking the next one. */
 	let placementChain: Placed[] = [];
 
-	/** The part of the board in view and clear of the top bar and tool strip, in board units. */
 	/** Everything in these bounds, no closer than life size, between the bars. */
 	function clearCamera(bounds: Bounds): Camera {
 		const size = viewport();
@@ -1294,6 +1305,7 @@
 		};
 	}
 
+	/** The part of the board in view and clear of the top bar and tool strip, in board units. */
 	function visibleWorldRect(): Rect {
 		const size = viewport();
 		const from = screenToWorld(board.camera, { x: 24, y: chromeBottom + 12 });
@@ -1829,7 +1841,7 @@
 			return Math.abs(local.x) <= bounds.width / 2 && Math.abs(local.y) <= bounds.height / 2;
 		});
 		const hit = object ?? [...connectors].reverse().find((connector) => {
-			const endpoints = connectorEndpoints(board.items, connector);
+			const endpoints = connectorLine(board.items, connector);
 			if (!endpoints) return false;
 			const dx = endpoints.to.x - endpoints.from.x;
 			const dy = endpoints.to.y - endpoints.from.y;
@@ -1849,7 +1861,7 @@
 		if (event.target instanceof Element && event.target.closest('button, a, select')) return;
 		let center: Point;
 		if (item.type === 'connector') {
-			const endpoints = connectorEndpoints(board.items, item);
+			const endpoints = connectorLine(board.items, item);
 			if (!endpoints) return;
 			center = { x: (endpoints.from.x + endpoints.to.x) / 2, y: (endpoints.from.y + endpoints.to.y) / 2 };
 		} else {
@@ -2709,6 +2721,7 @@
 		saveNow();
 		refreshBoards();
 		shelfOpen = true;
+		shelfNote = '';
 	}
 
 	function openBoard(id: string) {
@@ -2754,6 +2767,7 @@
 		saveNow();
 		refreshBoards();
 		shelfOpen = true;
+		shelfNote = '';
 	}
 
 	function duplicateBoard(id: string) {
@@ -2762,6 +2776,84 @@
 		if (!copy) return;
 		refreshBoards();
 		notice = `Copied as “${boardTitleFallback(copy.board.title)}”.`;
+	}
+
+	/** Hands boards over as one file; the one on screen goes as it stands, saved or not. */
+	async function saveToFile(ids: string[], title: string, templates: Kit[]) {
+		if (filing || !loaded) return;
+		filing = true;
+		shelfNote = '';
+		try {
+			let unread = 0;
+			const documents = ids.flatMap((id) => {
+				if (id === board.board.id) return [snapshotDocument(board)];
+				const opened = boardLibrary.open(id);
+				if (!opened || opened.source === 'fallback') { unread += 1; return []; }
+				return [opened.document];
+			});
+			if (!documents.length) { tellShelf('That board could not be read, so there is no file.'); return; }
+			const { blob, missing } = await writeBoardFile({ boards: documents, kits: templates }, { get: getImageAsset });
+			const url = URL.createObjectURL(blob);
+			const link = Object.assign(document.createElement('a'), { href: url, download: boardFileName(title) });
+			document.body.append(link);
+			link.click();
+			link.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
+			tellShelf([
+				`Saved as “${link.download}”.`,
+				...(unread ? [`${unread} ${unread === 1 ? 'board' : 'boards'} could not be read and ${unread === 1 ? 'is' : 'are'} not in it.`] : []),
+				...(missing ? [`${missing} ${missing === 1 ? 'picture is' : 'pictures are'} not on this device, so not in it.`] : [])
+			].join(' '));
+		} catch {
+			tellShelf('That file could not be made.');
+		} finally {
+			filing = false;
+		}
+	}
+
+	function backUp() {
+		const ids = new Set([...(boardInTrash ? [] : [board.board.id]), ...boardLibrary.list().map((entry) => entry.id).filter((id) => !boardIsInTrash(id))]);
+		void saveToFile([...ids], `Whiteboard backup ${new Date().toLocaleDateString('sv')}`, kitLibrary.list());
+	}
+
+	function tellShelf(text: string) {
+		if (shelfOpen) shelfNote = text;
+		else notice = text;
+	}
+
+	async function openFile(file: File) {
+		if (filing || !loaded) return;
+		filing = true;
+		shelfNote = '';
+		try {
+			const read = readBoardFile(await file.text());
+			if ('problem' in read) { tellShelf(read.problem); return; }
+			// The comparison is with what is saved, so that has to be up to date.
+			if (!saveNow()) { tellShelf('This board could not be saved, so the file was left alone.'); return; }
+			const result = await openBoardFile(read, boardLibrary, kitLibrary, { get: getImageAsset, save: saveImageAsset, remove: removeImageAsset });
+			for (const { id } of result.boards) if (boardIsInTrash(id)) restoreHomeSuiteArtifact({ app: 'whiteboard', kind: 'board', id });
+			trashRevision += 1;
+			kits = kitLibrary.list();
+			refreshBoards();
+			refreshPreviews();
+			// HomeSuite loads a board afresh, which would lose whatever went wrong.
+			const trouble = result.failed.length > 0 || read.unreadable > 0;
+			if (result.boards.length === 1 && !(homeSuiteEmbedded && trouble)) openBoard(result.boards[0].id);
+			missingAssets = new Set();
+			void hydrateImages();
+			tellShelf(describeOpened(result, read.unreadable));
+		} catch {
+			tellShelf('That file could not be opened.');
+		} finally {
+			filing = false;
+		}
+	}
+
+	function handleBoardFileInput(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (file) void openFile(file);
+		input.value = '';
 	}
 
 	function deleteBoard(id: string) {
@@ -3234,6 +3326,8 @@
 		if (templating) return;
 		const point = pointForEvent(event);
 		const files = [...(event.dataTransfer?.files ?? [])];
+		const saved = files.find((file) => file.type === 'application/json' || file.name.toLowerCase().endsWith('.json'));
+		if (saved) { void openFile(saved); return; }
 		const images = files.filter((file) => file.type.startsWith('image/'));
 		if (images.length) {
 			placementChain = [];
@@ -3369,7 +3463,7 @@
 				</marker>
 			</defs>
 			{#each connectors as connector (connector.id)}
-				{@const endpoints = connectorEndpoints(board.items, connector)}
+				{@const endpoints = connectorLine(board.items, connector)}
 				{@const tint = colorOf(connector)}
 				{@const label = kindOf(connector)}
 				{#if endpoints}
@@ -4319,6 +4413,7 @@
 							</button>
 							{#if entry.id === board.board.id}<span class="shelf-badge">open</span>{/if}
 							<button class="chip quiet" onclick={() => duplicateBoard(entry.id)}>Duplicate</button>
+							<button class="chip quiet" aria-label={`Save ${boardTitleFallback(entry.title)} to a file`} disabled={filing} onclick={() => saveToFile([entry.id], boardTitleFallback(entry.title), [])}>To file</button>
 							{#if confirmDeleteId === entry.id}
 								<button class="chip danger" onclick={() => deleteBoard(entry.id)}>Delete for good</button>
 								<button class="chip quiet" onclick={() => (confirmDeleteId = null)}>Keep</button>
@@ -4328,8 +4423,11 @@
 						</li>
 					{/each}
 				</ul>
+				{#if shelfNote}<p class="shelf-note" role="status">{shelfNote}</p>{/if}
 				<footer class="shelf-foot">
 					<button class="chip strong" onclick={startNewBoard}>Start a new whiteboard</button>
+					<button class="chip" disabled={filing} onclick={() => boardFileInput?.click()}>Open a file</button>
+					<button class="chip" disabled={filing} title="Every board, picture and saved template, in one file" onclick={backUp}>Back up everything</button>
 					<button class="chip" onclick={() => { shelfOpen = false; confirmDeleteId = null; }}>Back to “{boardTitleFallback(board.board.title)}”</button>
 				</footer>
 			</section>
@@ -4607,6 +4705,7 @@
 	<div class="veil" class:up={veil === 1} aria-hidden="true"></div>
 
 	<input bind:this={imageInput} class="image-input" type="file" accept="image/*" multiple onchange={handleImageInput} />
+	<input bind:this={boardFileInput} class="image-input" type="file" aria-label="Board file" accept=".json,application/json" onchange={handleBoardFileInput} />
 </main>
 
 {#if localContext}
@@ -5821,6 +5920,7 @@
 	.shelf-open strong { color: #4f403b; font-family: var(--font-display, Georgia, serif); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.shelf-open small { color: #988a82; font-size: 11px; }
 	.shelf-badge { flex: none; padding: 2px 7px; border-radius: 999px; background: rgba(167, 102, 112, 0.16); color: #7c4a53; font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; }
+	.shelf-note { margin: 0; padding: 10px 20px; color: #7c4a53; font-size: 12px; line-height: 1.5; }
 	.shelf-foot { display: flex; flex-wrap: wrap; gap: 7px; padding: 14px 20px 18px; border-top: 1px solid rgba(98,80,70,.1); }
 
 	.tab-count { margin-left: 4px; padding: 0 4px; border-radius: 5px; background: rgba(120, 96, 88, 0.16); font-size: 9.5px; font-variant-numeric: tabular-nums; }
@@ -6070,6 +6170,8 @@
 	}
 
 	@media (max-width: 650px) {
+		.shelf-list li { flex-wrap: wrap; justify-content: flex-end; }
+		.shelf-open { flex-basis: 100%; }
 		.top-deck { left: 12px; right: 12px; top: 12px; gap: 7px; }
 		.save-status { display: none; }
 		/* The eyebrow is decoration; the title needs every pixel it can have. */

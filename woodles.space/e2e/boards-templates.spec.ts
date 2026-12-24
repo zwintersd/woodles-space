@@ -196,7 +196,7 @@ test('every starter lands whole', async ({ page }) => {
 test('a saved template keeps its picture after its board is deleted', async ({ page }) => {
 	await page.goto('/whiteboard');
 	await expect(page.getByRole('button', { name: 'Add slip' })).toBeVisible();
-	await page.locator('input[type=file]').setInputFiles({ name: 'teal.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="teal"/></svg>') });
+	await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'teal.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="teal"/></svg>') });
 	const photo = page.getByRole('group', { name: 'Image: teal.svg', exact: true });
 	await expect(photo).toBeVisible();
 	await photo.click({ button: 'right' });

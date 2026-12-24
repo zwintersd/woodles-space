@@ -29,6 +29,13 @@ so it's not easy to forget.
   selection just as it is arranged, pictures and all. write `{{project}}`
   anywhere in it and you are asked for that each time. there are three to start
   from: weekly review, project kickoff, decision. they are kept on this device.
+- **boards as files** — save a whiteboard to a file, or back up every board,
+  picture and saved template at once, and open it on any device. pictures lived
+  only in the browser you added them from, so this is how to keep them. opening
+  a file never writes over anything: a board you have changed since gets the
+  file's version beside it, and lost pictures are put back.
+- **connectors point at things** — lines stop at the edge of what they join, so
+  you can see the arrowhead.
 
 ## 2026-12-23
 

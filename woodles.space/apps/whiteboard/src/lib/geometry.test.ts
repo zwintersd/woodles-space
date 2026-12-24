@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	boundsForItem,
 	connectorEndpoints,
+	connectorLine,
 	extractCardFromStack,
 	fitCamera,
 	insertCardIntoStack,
@@ -52,6 +53,34 @@ describe('whiteboard geometry', () => {
 		const endpoints = connectorEndpoints([first, second, line], line)!;
 		expect(endpoints.from).toEqual({ x: 125, y: 75 });
 		expect(endpoints.to).toEqual({ x: 750, y: 480 });
+	});
+
+	it('draws a line only between the edges of what it joins', () => {
+		const first = fixed(createCard(0, 0), 'first');
+		const second = fixed(createCard(500, 0), 'second');
+		const line = fixed(createConnector(first.id, second.id), 'line');
+		expect(connectorLine([first, second, line], line)).toEqual({ from: { x: 254, y: 75 }, to: { x: 496, y: 75 } });
+		// A quarter turn meets it on its short side.
+		expect(connectorLine([first, { ...second, rotation: 90 }, line], line)!.to.x).toBeCloseTo(625 - 75 - 4);
+	});
+
+	it('meets a note in a stack at the edge of the stack', () => {
+		const first = fixed(createCard(0, 0), 'first');
+		const note = { ...fixed(createCard(0, 0), 'note'), stackId: 'stack' };
+		const stack = { ...fixed(createStack(600, 0), 'stack'), cardIds: ['note'] };
+		const line = fixed(createConnector(first.id, note.id), 'line');
+		const drawn = connectorLine([first, note, stack, line], line)!;
+		expect(drawn.to.x).toBeLessThanOrEqual(600);
+		expect(drawn.to.x).toBeGreaterThan(590);
+	});
+
+	it('keeps the whole line where there is no gap for it', () => {
+		const card = fixed(createCard(100, 100), 'card');
+		const frame = { ...fixed(createFrame(0, 0), 'frame'), width: 900, height: 700 };
+		const line = fixed(createConnector(card.id, frame.id), 'line');
+		expect(connectorLine([card, frame, line], line)).toEqual(connectorEndpoints([card, frame, line], line));
+		const same = { ...card, id: 'same' };
+		expect(connectorLine([card, same, line], { ...line, toId: 'same' })).toEqual({ from: { x: 225, y: 175 }, to: { x: 225, y: 175 } });
 	});
 
 	it('removes attached lines with their deleted ideas', () => {
