@@ -1,20 +1,31 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import type { WhiteboardDocument } from './model';
+	import { isRevision, planRevision, type RevisionPlan, type RevisionRow } from './revision';
 	import { blankTemplate, parseTemplate, type ParsedTemplate, type TemplateEntry } from './template';
 
-	let { text = '', copyText = '', add, close }: {
+	let { board, text = '', copyText = '', add, revise, close }: {
+		/** The board a reply is read against: ids in it are matched to what is here. */
+		board: WhiteboardDocument;
 		/** A template that arrived by paste or drop, if one did. */
 		text?: string;
 		/** A template to hand out, shown when the clipboard would not take it. */
 		copyText?: string;
 		add: (parsed: ParsedTemplate, files: Map<number, File>) => Promise<void>;
+		/** Does the ticked rows of a revision. */
+		revise: (parsed: ParsedTemplate, accepted: Set<string>, files: Map<number, File>) => Promise<void>;
 		close: () => void;
 	} = $props();
 
 	// svelte-ignore state_referenced_locally — the wizard is remounted for each new arrival.
 	let draft = $state(text || copyText);
 	// svelte-ignore state_referenced_locally
-	let parsed = $state<ParsedTemplate | null>(text ? parseTemplate(text) : null);
+	let parsed = $state.raw<ParsedTemplate | null>(text ? parseTemplate(text, board) : null);
+	/** What a reply about things already here would do; null when it only adds. */
+	// svelte-ignore state_referenced_locally
+	let plan = $state.raw<RevisionPlan | null>(planFor(parsed));
+	// svelte-ignore state_referenced_locally
+	let accepted = $state.raw<Set<string>>(startingTicks(plan));
 	let files = $state(new Map<number, File>());
 	let previews = $state<Record<number, string>>({});
 	/** Which picture is being asked for; past the last one means the summary. */
@@ -25,6 +36,10 @@
 
 	const images = $derived(parsed?.template.images ?? []);
 	const asking = $derived(images[step] ?? null);
+	const sections = $derived(([['change', 'Changes'], ['add', 'New'], ['remove', 'Removals']] as const)
+		.map(([kind, title]) => ({ title, rows: plan?.rows.filter((row) => row.kind === kind) ?? [] }))
+		.filter((section) => section.rows.length));
+	const problems = $derived([...(parsed?.problems ?? []), ...(plan?.problems ?? [])]);
 	const counts = $derived(tally(parsed?.template.entries ?? []));
 
 	onMount(() => panel.focus({ preventScroll: true }));
@@ -39,15 +54,31 @@
 		return into;
 	}
 
+	function planFor(next: ParsedTemplate | null): RevisionPlan | null {
+		return next && isRevision(board, next.template) ? planRevision(board, next.template) : null;
+	}
+
+	function startingTicks(next: RevisionPlan | null): Set<string> {
+		return new Set(next?.rows.filter((row) => row.on).map((row) => row.key));
+	}
+
+	function toggle(row: RevisionRow) {
+		const next = new Set(accepted);
+		if (!next.delete(row.key)) next.add(row.key);
+		accepted = next;
+	}
+
 	function read(value: string) {
 		draft = value;
-		const next = parseTemplate(value);
+		const next = parseTemplate(value, board);
 		if (!next) {
 			message = 'No template found in that. It needs a "whiteboard": "template/1" line.';
 			return;
 		}
 		message = '';
 		parsed = next;
+		plan = planFor(next);
+		accepted = startingTicks(plan);
 		step = 0;
 	}
 
@@ -96,7 +127,8 @@
 	async function confirm() {
 		if (!parsed || busy) return;
 		busy = true;
-		await add(parsed, files);
+		if (plan) await revise(parsed, accepted, files);
+		else await add(parsed, files);
 	}
 </script>
 
@@ -114,12 +146,12 @@
 		ondrop={(event) => { event.preventDefault(); event.stopPropagation(); supply(event.dataTransfer?.files[0]); }}
 	>
 		<header>
-			<h2>{parsed ? parsed.template.title || 'From a template' : 'Template'}</h2>
+			<h2>{plan ? 'Review changes' : parsed ? parsed.template.title || 'From a template' : 'Template'}</h2>
 			<button class="close" aria-label="Close template" onclick={close}>×</button>
 		</header>
 
 		{#if !parsed}
-			<p>Paste a filled template to put its contents on this board.</p>
+			<p>Paste a filled template to add it, or an edited copy to review its changes.</p>
 			<textarea aria-label="Template" rows="10" value={draft} oninput={(event) => (draft = event.currentTarget.value)} placeholder={'{ "whiteboard": "template/1", "items": [ … ] }'}></textarea>
 			<footer>
 				<button onclick={copyBlank}>Copy a blank template</button>
@@ -140,7 +172,28 @@
 				<button class="primary" disabled={!files.has(asking.slot)} onclick={() => (step += 1)}>Next</button>
 			</footer>
 		{:else}
-			{#if counts.size}
+			{#if plan}
+				{#each sections as section (section.title)}
+					<fieldset>
+						<legend>{section.title}</legend>
+						{#each section.rows as row (row.key)}
+							<label class="row">
+								<input type="checkbox" checked={accepted.has(row.key)} onchange={() => toggle(row)} />
+								<span class="what">
+									<span class="name">{row.name}</span> <small>{row.type}</small>
+									{#each row.fields as field (field.name)}
+										<span class="field"><b>{field.name}</b>{#if field.before}<del>{field.before}</del>{/if}{#if field.after}<ins>{field.after}</ins>{:else}<em>emptied</em>{/if}</span>
+									{/each}
+									{#if row.note}<span class="note">{row.note}</span>{/if}
+									{#if row.stale && row.kind !== 'add'}<span class="note warn">Edited here since it was copied. Accepting uses the reply’s version.</span>{/if}
+								</span>
+							</label>
+						{/each}
+					</fieldset>
+				{:else}
+					<p>Nothing here differs from the board.</p>
+				{/each}
+			{:else if counts.size}
 				<ul class="counts">
 					{#each [...counts] as [type, count]}<li>{count} {type}{count === 1 ? '' : 's'}</li>{/each}
 				</ul>
@@ -148,12 +201,16 @@
 			{:else}
 				<p>There is nothing here to add.</p>
 			{/if}
-			{#if parsed.problems.length}
-				<ul class="problems">{#each parsed.problems as problem}<li>{problem}</li>{/each}</ul>
+			{#if problems.length}
+				<ul class="problems">{#each problems as problem}<li>{problem}</li>{/each}</ul>
 			{/if}
 			<footer>
-				<button onclick={() => { if (images.length) step = images.length - 1; else parsed = null; }}>Back</button>
-				<button class="primary" disabled={!counts.size || busy} onclick={confirm}>Add to board</button>
+				<button onclick={() => { if (images.length) step = images.length - 1; else { parsed = null; plan = null; } }}>Back</button>
+				{#if plan}
+					<button class="primary" disabled={!accepted.size || busy} onclick={confirm}>Apply {accepted.size} {accepted.size === 1 ? 'change' : 'changes'}</button>
+				{:else}
+					<button class="primary" disabled={!counts.size || busy} onclick={confirm}>Add to board</button>
+				{/if}
 			</footer>
 		{/if}
 		<p class="message" role="status">{message}</p>
@@ -180,6 +237,20 @@
 	img { display: block; max-width: 100%; max-height: 220px; margin-bottom: 10px; border-radius: 10px; }
 	.choose { display: inline-block; margin-right: 8px; }
 	.choose input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+	fieldset { margin: 12px 0 0; padding: 0; border: 0; }
+	legend { padding: 0; font: 15px Georgia, serif; }
+	.row { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #eee3d8; cursor: pointer; }
+	.row input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: #a66670; }
+	.row input:focus-visible { outline: 2px solid #a66670; outline-offset: 2px; }
+	.what { min-width: 0; overflow-wrap: anywhere; }
+	.name { font-weight: 600; }
+	.field, .note { display: block; margin-top: 3px; }
+	.field b { margin-right: 6px; color: #806e65; font-size: 11px; font-weight: 600; }
+	.field del, .field ins { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-wrap; padding: 1px 6px; border-radius: 5px; }
+	.field del { background: #f7e4df; color: #8a4b3f; }
+	.field ins { margin-top: 2px; background: #e5efe0; color: #40624f; text-decoration: none; }
+	.note { color: #806e65; font-size: 12px; }
+	.note.warn { color: #8a4b3f; }
 	.counts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
 	.counts li { padding: 3px 10px; border-radius: 999px; background: #f3e7df; }
 	.problems { padding-left: 18px; color: #8a4b3f; }

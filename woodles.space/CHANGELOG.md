@@ -18,6 +18,20 @@ so it's not easy to forget.
 
 ---
 
+## 2026-12-23
+
+- **whiteboard takes edits back** — "copy for editing" hands the chosen things
+  to an agent with their ids on. paste the answer and you get a list of what it
+  would change, before and after, to tick or leave: rewrites, moves between
+  stacks and frames, new things, removals. removals start unticked, and so does
+  anything you edited in the meantime. whatever the reply leaves out stays as
+  it is, and one undo takes it all back.
+- **opening a board no longer counts as editing it** — whiteboard re-measured
+  its slips and lettering on open and saved the result, so a second tab could
+  push your work into a recovery copy. measuring now waits for a real edit.
+- **templates say what they cut** — a label or status too long to fit is
+  mentioned before you add it, and slips and lettering get their real height.
+
 ## 2026-12-22
 
 - **the start menu stops pulling focus back** — it moves to the search box a

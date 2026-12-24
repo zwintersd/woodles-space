@@ -48,7 +48,7 @@ test('preview cancels without saving, Apply makes one undo step and persists', a
 	await expect(page.locator('[data-context-item="card-a"]')).toHaveCSS('background-color', 'rgb(237, 201, 207)');
 	expect((await stored(page)).items[0].appearance).toBeUndefined();
 	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Appearance' })).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Appearance', exact: true })).toBeFocused();
 	await expect(page.locator('[data-context-item="card-a"]')).not.toHaveCSS('background-color', 'rgb(237, 201, 207)');
 	await open(page);
 	await page.getByRole('button', { name: 'Use #edc9cf for fill', exact: true }).click();
@@ -107,7 +107,7 @@ test('narrow tray stays within the screen, owns scrolling and restores keyboard 
 	await expect(page.locator('.world')).toHaveAttribute('style', transform!);
 	await page.screenshot({ path: 'test-results/boards-compose-narrow.png' });
 	await page.keyboard.press('Escape');
-	await expect(page.getByRole('button', { name: 'Appearance' })).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Appearance', exact: true })).toBeFocused();
 });
 
 test('photo mats and outlines preserve the original asset and image edits', async ({ page }) => {
@@ -683,6 +683,18 @@ test('pattern colors and decorations are saved and can be undone', async ({ page
 	await page.reload();
 	await expect(page.locator('[aria-label="Lettering: ✦"]')).toBeVisible();
 	await expect(page.locator('.surface-weave')).toHaveCSS('background-image', /18, 52, 86/);
+});
+
+test('opening a board measures its text without saving it as an edit', async ({ page }) => {
+	const slip = page.locator('[data-context-item="slip-a"]');
+	// The seeded height is too short for its words, so there is something to measure.
+	await expect.poll(async () => (await slip.boundingBox())!.height).toBeGreaterThan(48);
+	const opened = await stored(page);
+	await page.waitForTimeout(1000);
+	expect(await stored(page)).toEqual(opened);
+	expect(opened.items.find((item: any) => item.id === 'slip-a').height).toBe(48);
+	await page.getByRole('textbox', { name: 'Card title' }).first().fill('A real edit');
+	await expect.poll(async () => (await stored(page)).items.find((item: any) => item.id === 'slip-a').height).toBeGreaterThan(48);
 });
 
 test('a stale tab saves its work as a recovery board without overwriting the newer board', async ({ page, context }) => {

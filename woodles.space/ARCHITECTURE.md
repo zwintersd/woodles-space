@@ -1121,6 +1121,16 @@ renamed, given a behaviour, or emptied by dragging its cards onto the board.
 That is what makes "capture first, organize when ready" cost nothing to build —
 the holding area is a stack, and organizing is the drag that already existed.
 
+**Templates and revisions** (`template.ts`, `revision.ts`) are how a board
+talks to an agent without having one: text goes out by the clipboard and comes
+back the same way. A template says what things there are and what holds what,
+and only ever adds. The same text copied *for editing* keeps ids, each with a
+short stamp of what the thing said at the time; a reply is then read by
+`planRevision` into one row per thing and done by `applyRevision`, accepted
+rows only, as one undoable edit. A field or item the reply leaves out is left
+alone, only an explicit `remove` removes, and a stamp that no longer matches
+starts its row unticked.
+
 `whiteboard` also joined `HANDOFF_TARGETS`, so another Woodle can hand this
 board material; the queue is drained once on open and filed in the Inbox,
 because a handoff is a capture that happened somewhere else. Each target keeps

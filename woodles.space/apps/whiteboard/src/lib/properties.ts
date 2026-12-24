@@ -13,8 +13,8 @@ import {
 export type PropertyKey = 'status' | 'kind' | 'source' | 'tint';
 
 /** Trimmed to the length a card can wear without becoming a form. */
-const MAX_KIND = 24;
-const MAX_SOURCE = 300;
+export const MAX_KIND = 24;
+export const MAX_SOURCE = 300;
 
 /**
  * The one place a property is written. Setting anything to nothing removes the
